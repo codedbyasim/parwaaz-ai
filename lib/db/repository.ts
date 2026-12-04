@@ -5,7 +5,7 @@ import type { AuditPayload, AuditSummary, ModelCall } from "@/lib/domain";
 import { dataDir } from "@/lib/data-dir";
 import { audits, usageEvents } from "@/lib/db/schema";
 import { auditsSqlite, usageEventsSqlite } from "@/lib/db/sqlite-schema";
-import { logError, maskPii, RETENTION_DAYS } from "@/lib/security";
+import { maskPii, RETENTION_DAYS } from "@/lib/security";
 
 const CREATE_AUDITS = `
 CREATE TABLE IF NOT EXISTS audits (
@@ -89,7 +89,11 @@ export type UsageTotal = {
   totalTokens: number;
 };
 
-const globalStore = globalThis as unknown as { parwaazDriver?: Promise<Driver> };
+const globalStore = globalThis as unknown as {
+  parwaazDriver?: Promise<Driver>;
+  parwaazSchemaReady?: boolean;
+  parwaazPurgedAt?: number;
+};
 
 function cutoffIso(): string {
   return new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
@@ -98,27 +102,31 @@ function cutoffIso(): string {
 async function postgresDriver(url: string): Promise<Driver> {
   const postgres = (await import("postgres")).default;
   const { drizzle } = await import("drizzle-orm/postgres-js");
-  const { migrate } = await import("drizzle-orm/postgres-js/migrator");
   const client = postgres(url, {
     max: 1,
     prepare: false,
     ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : "require",
   });
-  await client`SELECT pg_advisory_lock(842150451)`;
-  try {
-    try {
-      await migrate(drizzle(client), { migrationsFolder: path.join(process.cwd(), "drizzle") });
-    } catch (error) {
-      logError("Drizzle migrate failed, applying the base tables", error);
+  if (!globalStore.parwaazSchemaReady) {
+    const existing = await client`SELECT to_regclass('public.usage_events') AS name`;
+    if (!existing[0]?.name) {
+      const reserved = await client.reserve();
+      try {
+        await reserved`SELECT pg_advisory_lock(842150451)`;
+        const again = await reserved`SELECT to_regclass('public.usage_events') AS name`;
+        if (!again[0]?.name) {
+          await reserved.unsafe(CREATE_AUDITS);
+          await reserved.unsafe(CREATE_USAGE);
+          await reserved.unsafe(CREATE_RATES);
+          await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
+          await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
+        }
+        await reserved`SELECT pg_advisory_unlock(842150451)`;
+      } finally {
+        reserved.release();
+      }
     }
-    await client.unsafe(CREATE_AUDITS);
-    await client.unsafe(CREATE_USAGE);
-    await client.unsafe(CREATE_RATES);
-    // CREATE_* are fixed DDL strings, not request data.
-    await client`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
-    await client`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
-  } finally {
-    await client`SELECT pg_advisory_unlock(842150451)`;
+    globalStore.parwaazSchemaReady = true;
   }
   const db = drizzle(client, { schema: { audits, usageEvents } });
   return {
@@ -260,7 +268,10 @@ async function driver(): Promise<Driver> {
     globalStore.parwaazDriver = process.env.DATABASE_URL ? postgresDriver(process.env.DATABASE_URL) : sqliteDriver();
   }
   const current = await globalStore.parwaazDriver;
-  await current.purge(cutoffIso());
+  if (Date.now() - (globalStore.parwaazPurgedAt ?? 0) > 60_000) {
+    globalStore.parwaazPurgedAt = Date.now();
+    await current.purge(cutoffIso());
+  }
   return current;
 }
 

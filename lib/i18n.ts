@@ -126,6 +126,39 @@ export interface Copy {
   anotherFile: string;
   escapeHint: string;
   clearFiles: string;
+  startCta: string;
+  startRoman: string;
+  stepCountry: string;
+  stepPapers: string;
+  stepResult: string;
+  countryTitle: string;
+  countryUkStudent: string;
+  countryUkVisit: string;
+  countryFrance: string;
+  nextStep: string;
+  photoCta: string;
+  pdfCta: string;
+  whatsappHint: string;
+  goodPhoto: string;
+  lockBadge: string;
+  help: string;
+  faq1q: string;
+  faq1a: string;
+  faq2q: string;
+  faq2a: string;
+  faq3q: string;
+  faq3a: string;
+  suniye: string;
+  shareWhatsApp: string;
+  nextWhat: string;
+  tileKami: string;
+  tileNaam: string;
+  tileInkar: string;
+  tileTheek: string;
+  homeLead: string;
+  techDetails: string;
+  backStep: string;
+  cnicSample: string;
 }
 
 const en: Copy = {
@@ -266,6 +299,39 @@ const en: Copy = {
   anotherFile: "Check another file",
   escapeHint: "Escape stops the check.",
   clearFiles: "Clear the papers",
+  startCta: "Check the file",
+  startRoman: "File check karein",
+  stepCountry: "Country",
+  stepPapers: "Papers",
+  stepResult: "Result",
+  countryTitle: "Which country is this file for?",
+  countryUkStudent: "UK study",
+  countryUkVisit: "UK visit",
+  countryFrance: "France",
+  nextStep: "Next",
+  photoCta: "Take a photo",
+  pdfCta: "Add a PDF",
+  whatsappHint: "Send it like a WhatsApp photo: bright light, all four corners, page flat.",
+  goodPhoto: "A good photo looks like this",
+  lockBadge: "Your papers are not saved",
+  help: "Help",
+  faq1q: "Are my papers kept?",
+  faq1a: "No. The photo stays in memory for this check, then it is gone. A CNIC looks like 35202-1234567-1 and we hide the middle.",
+  faq2q: "What should I photograph?",
+  faq2a: "Bank pages, CNIC, NOC, and any old refusal. One clear photo each.",
+  faq3q: "Is this the embassy's decision?",
+  faq3a: "No. This is a check before you pay the fee. The embassy decides.",
+  suniye: "Listen",
+  shareWhatsApp: "Send on WhatsApp",
+  nextWhat: "What to do next",
+  tileKami: "Money short",
+  tileNaam: "Name differs",
+  tileInkar: "Old refusal",
+  tileTheek: "What to fix",
+  homeLead: "Check the file before you pay the fee.",
+  techDetails: "Technical details",
+  backStep: "Back",
+  cnicSample: "Example: 35202-1234567-1",
 };
 
 const ur: Copy = {
@@ -405,6 +471,39 @@ const ur: Copy = {
   anotherFile: "دوسری فائل چیک کریں",
   escapeHint: "Escape چیک روک دیتا ہے۔",
   clearFiles: "کاغذ ہٹا دیں",
+  startCta: "فائل چیک کریں",
+  startRoman: "File check karein",
+  stepCountry: "ملک",
+  stepPapers: "کاغذ",
+  stepResult: "نتیجہ",
+  countryTitle: "یہ فائل کس ملک کے لیے ہے؟",
+  countryUkStudent: "برطانیہ پڑھائی",
+  countryUkVisit: "برطانیہ زیارت",
+  countryFrance: "فرانس",
+  nextStep: "آگے",
+  photoCta: "تصویر لیں",
+  pdfCta: "پی ڈی ایف لگائیں",
+  whatsappHint: "جیسے واٹس ایپ پر تصویر بھیجتے ہیں: روشنی، چاروں کونے، کاغذ سیدھا۔",
+  goodPhoto: "اچھی تصویر ایسی ہوتی ہے",
+  lockBadge: "آپ کے کاغذ محفوظ نہیں ہوتے",
+  help: "مدد",
+  faq1q: "کیا میرے کاغذ رکھے جاتے ہیں؟",
+  faq1a: "نہیں۔ تصویر صرف اس چیک کے لیے رہتی ہے، پھر ختم۔ شناختی کارڈ 35202-1234567-1 جیسا ہوتا ہے، بیچ ہم چھپا دیتے ہیں۔",
+  faq2q: "کس چیز کی تصویر لوں؟",
+  faq2a: "بینک کے صفحات، شناختی کارڈ، این او سی، اور پرانا انکار۔ ہر ایک کی صاف تصویر۔",
+  faq3q: "کیا یہ سفارت خانے کا فیصلہ ہے؟",
+  faq3a: "نہیں۔ یہ فیس سے پہلے کا چیک ہے۔ فیصلہ سفارت خانہ کرے گا۔",
+  suniye: "سنیے",
+  shareWhatsApp: "واٹس ایپ پر بھیجیں",
+  nextWhat: "آگے کیا کرنا ہے",
+  tileKami: "رقم کم",
+  tileNaam: "نام مختلف",
+  tileInkar: "پرانا انکار",
+  tileTheek: "ٹھیک کریں",
+  homeLead: "فیس سے پہلے فائل چیک کریں۔",
+  techDetails: "تکنیکی تفصیل",
+  backStep: "واپس",
+  cnicSample: "مثال: 35202-1234567-1",
 };
 
 export const copy = { en, ur };

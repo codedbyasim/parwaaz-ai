@@ -16,6 +16,9 @@ const urdu = Noto_Nastaliq_Urdu({
   subsets: ["arabic"],
   weight: ["400", "700"],
   variable: "--font-urdu-family",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: true,
 });
 
 const mono = IBM_Plex_Mono({

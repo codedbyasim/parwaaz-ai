@@ -27,6 +27,23 @@ The primary control, Check these papers, is a filled button at least 44px tall. 
 
 Ink `#1a1714` on paper `#fbf8f2` is the body pair. The green button uses cream text. Errors use dark text on a pale red panel, not red text alone. Focus is a 3px ring. The skip link, headings, labels, and live region are real HTML. Urdu sets `dir="rtl"` and `lang="ur"`. Latin names and money stay `dir="ltr"`. `prefers-reduced-motion` removes animation. High contrast and larger text are persistent toggles.
 
+## Designing for Pakistan
+
+About 85% of the people who will use this are not technical. The screen follows patterns they already know from everyday Pakistani apps.
+
+| Pattern | Borrowed from | What we did |
+| --- | --- | --- |
+| Big language cards before anything else | JazzCash, Easypaisa, Daraz language gates | The first screen is two large cards, اردو and English. Urdu is listed first. Roman Urdu sits under Nastaliq headings. |
+| Icon tiles with a short label | JazzCash and Easypaisa home grids, Foodpanda category chips | The problem is four tiles (money, name, old refusal, what to fix), not a paragraph. |
+| One step, one button | NADRA Pak ID and bank onboarding | A stepper says 1 Mulk, 2 Kaghaz, 3 Nateeja. The bottom bar on a phone has a single button at least 48px tall. |
+| Camera first | WhatsApp and Careem document photos | "Photo lo" opens the back camera. A drawing shows a flat, bright page with all four corners. The line says to send it the way you send a WhatsApp photo. |
+| Traffic-light result | Meezan and HBL alerts, Careem trip status | Red, yellow, and green cards. The score is a meter. Each card has Suniye. |
+| Share on WhatsApp | How families actually forward a result | One button opens WhatsApp with the score and the link. No full CNIC is included. |
+| Trust badge | Easypaisa and bank lock marks | A lock badge says the papers are not saved. Help opens a short Urdu FAQ, the way a helpline script is written. |
+| Money and dates | Local receipts | Amounts are `Rs 125,000`. Dates are `DD-MM-YYYY`. The CNIC example on the help card is `35202-1234567-1`. Saved numbers stay masked. |
+
+Nastaliq is loaded with `preload: false` and `display: swap` so a cheap phone on slow 3G can read the page before the Urdu font arrives. Latin text stays in Atkinson Hyperlegible, which is small. Judges still open token counts under Technical details, and `/usage` stays available from the footer.
+
 ## Security and privacy in the interface
 
 The form says papers are not stored, numbers are masked, and readings last 7 days. The result repeats that, offers delete, and downloads a PDF that contains findings only. History shows this browser's readings. A private reading opened without the owner cookie says it is not available, rather than showing someone else's CNIC.

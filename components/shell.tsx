@@ -1,42 +1,54 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/graphics";
 import { usePrefs } from "@/components/prefs";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { t, prefs, setLang, toggleHc, toggleLg } = usePrefs();
+  const helpRef = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <a className="skip" href="#content">
-        {t.skip}
-      </a>
+      <a className="skip" href="#content">{t.skip}</a>
       <header className="mast">
-        <div className="wrap flex flex-wrap items-center justify-between gap-4 py-2">
-          <Link href="/" className="inline-flex min-h-11 items-center gap-3">
+        <div className="wrap flex flex-wrap items-center justify-between gap-2 py-2">
+          <Link href="/" className="inline-flex min-h-12 items-center gap-2">
             <BrandMark />
             <span>
-              <span className="word" lang="ur">پرواز</span>
-              <span className="block text-sm">{t.tagline}</span>
+              <span className="nast text-2xl text-[var(--green)]" lang="ur">پرواز</span>
+              <span className="roman block">{t.tagline}</span>
             </span>
           </Link>
-          <nav className="flex flex-wrap items-center gap-2" aria-label={t.tagline}>
+          <nav className="flex max-w-full flex-wrap items-center justify-end gap-2" aria-label={t.tagline}>
             <Link className="btn-line" href="/history">{t.historyLink}</Link>
-            <Link className="btn-line" href="/usage">{t.usageTitle}</Link>
-            <span role="group" aria-label={`${t.langEn} / ${t.langUr}`} className="inline-flex">
-              <button type="button" className="choice border border-[var(--ink)]" aria-pressed={prefs.lang === "en"} onClick={() => setLang("en")}>EN</button>
-              <button type="button" className="choice border border-s-0 border-[var(--ink)]" aria-pressed={prefs.lang === "ur"} onClick={() => setLang("ur")}>اردو</button>
-            </span>
-            <button type="button" className="choice border border-[var(--ink)]" aria-pressed={prefs.hc} onClick={toggleHc}>{t.contrast}</button>
-            <button type="button" className="choice border border-[var(--ink)]" aria-pressed={prefs.lg} onClick={toggleLg}>{t.textSize}</button>
+            <button type="button" className="btn-line" onClick={() => helpRef.current?.showModal()}>{t.help}</button>
+            <button type="button" className="choice border border-[var(--line)]" aria-pressed={prefs.lang === "ur"} onClick={() => setLang(prefs.lang === "ur" ? "en" : "ur")}>
+              {prefs.lang === "ur" ? "English" : "اردو"}
+            </button>
+            <button type="button" className="choice border border-[var(--line)]" aria-pressed={prefs.hc} onClick={toggleHc}>{t.contrast}</button>
+            <button type="button" className="choice border border-[var(--line)]" aria-pressed={prefs.lg} onClick={toggleLg}>A+</button>
           </nav>
         </div>
       </header>
-      <main id="content" className="wrap py-8">{children}</main>
+      <main id="content" className="wrap py-4 pb-8">{children}</main>
       <footer className="border-t border-[var(--line)]">
-        <p className="wrap py-8 text-sm leading-relaxed text-[var(--quiet)]">{t.footer}</p>
+        <p className="wrap py-6 text-sm leading-relaxed text-[var(--quiet)]">
+          {t.footer} <Link className="underline" href="/usage">{t.techDetails}</Link>
+        </p>
       </footer>
+      <dialog ref={helpRef} className="card m-auto w-[min(32rem,calc(100%-32px))]" aria-labelledby="help-title">
+        <h2 id="help-title" className="text-2xl font-bold">{t.help}</h2>
+        <dl className="mt-4 grid gap-4">
+          <div><dt className="font-bold">{t.faq1q}</dt><dd>{t.faq1a}</dd></div>
+          <div><dt className="font-bold">{t.faq2q}</dt><dd>{t.faq2a}</dd></div>
+          <div><dt className="font-bold">{t.faq3q}</dt><dd>{t.faq3a}</dd></div>
+        </dl>
+        <p className="roman mt-3" dir="ltr">{t.cnicSample}</p>
+        <form method="dialog" className="mt-4">
+          <button className="btn" type="submit">{t.backStep}</button>
+        </form>
+      </dialog>
     </>
   );
 }

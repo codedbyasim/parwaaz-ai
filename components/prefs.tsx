@@ -35,7 +35,7 @@ export function PrefsProvider({
       prefs,
       t: copy[prefs.lang],
       setLang: (lang) => {
-        const next = { ...prefs, lang };
+        const next = { ...prefs, lang, picked: true };
         setPrefs(next);
         apply(next);
       },

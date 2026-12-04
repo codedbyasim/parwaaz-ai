@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { DocumentStack, RouteDrawing } from "@/components/graphics";
+import { GoodPhoto, LockIcon, ParentMark, WomanMark } from "@/components/graphics";
 import { usePrefs } from "@/components/prefs";
 import { bandOf, type AuditSummary, type HealthStatus, type TraceStep } from "@/lib/domain";
 import { MAX_BYTES, MAX_FILES } from "@/lib/limits";
+
+type RouteChoice = "uk-student" | "uk-visitor" | "schengen";
+type Wizard = "home" | "country" | "papers" | "progress";
 
 const STAGES = ["sending", "reading", "agent", "saving"] as const;
 
@@ -18,8 +21,10 @@ function sniff(bytes: Uint8Array): boolean {
 }
 
 export function HomeView({ health, recent }: { health: HealthStatus; recent: AuditSummary[] }) {
-  const { t, prefs } = usePrefs();
+  const { t, prefs, setLang } = usePrefs();
   const router = useRouter();
+  const [wizard, setWizard] = useState<Wizard>("home");
+  const [country, setCountry] = useState<RouteChoice | "">("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -27,7 +32,8 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
   const [files, setFiles] = useState<File[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const progressRef = useRef<HTMLElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const cameraRef = useRef<HTMLInputElement | null>(null);
+  const pdfRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!busy) return;
@@ -98,6 +104,7 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
   }
 
   async function startDemo(demo: "fatima" | "hassan") {
+    setWizard("progress");
     setBusy(true);
     setError("");
     setSteps([]);
@@ -119,23 +126,21 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
     }
   }
 
-  async function onFiles(list: FileList | null) {
-    const next = Array.from(list ?? []);
+  async function addFiles(list: FileList | null) {
+    const incoming = Array.from(list ?? []);
+    const next = [...files, ...incoming].slice(0, MAX_FILES + 1);
     if (next.length > MAX_FILES) {
       setError(t.tooMany);
-      setFiles([]);
       return;
     }
-    for (const file of next) {
+    for (const file of incoming) {
       if (file.size > MAX_BYTES) {
         setError(`${file.name} ${t.tooBig}`);
-        setFiles([]);
         return;
       }
       const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
       if (!sniff(bytes)) {
         setError(`${file.name} ${t.badType}`);
-        setFiles([]);
         return;
       }
     }
@@ -143,14 +148,14 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
     setFiles(next);
   }
 
-  async function startUpload(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function startUpload() {
     if (!files.length) {
       setError(t.noFileChosen);
       return;
     }
     const body = new FormData();
     for (const file of files) body.append("files", file);
+    setWizard("progress");
     setBusy(true);
     setError("");
     setSteps([]);
@@ -167,156 +172,168 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
     }
   }
 
-  function clearFiles() {
-    setFiles([]);
-    setError("");
-    if (inputRef.current) inputRef.current.value = "";
+  if (!prefs.picked) {
+    return (
+      <section className="mx-auto grid max-w-xl gap-4 py-6">
+        <h1 className="text-center text-3xl font-bold">
+          <span className="nast block text-4xl" lang="ur">زبان چنیں</span>
+          <span className="roman" dir="ltr">Zuban chunein</span>
+        </h1>
+        <button type="button" className="lang-card" onClick={() => setLang("ur")}>
+          <span className="nast block text-5xl" lang="ur">اردو</span>
+          <span className="roman" dir="ltr">Urdu</span>
+        </button>
+        <button type="button" className="lang-card" onClick={() => setLang("en")}>
+          <span className="block text-4xl">English</span>
+          <span className="nast" lang="ur">انگریزی</span>
+        </button>
+      </section>
+    );
   }
 
   const stageIndex = status === "saving" ? 3 : status === "agent" || status === "tools" ? 2 : status === "reading" ? 1 : busy ? 0 : -1;
+  const stageLabel = { sending: t.sending, reading: t.reading, agent: t.agent, saving: t.saving };
+  const stepNo = wizard === "country" ? 1 : wizard === "papers" ? 2 : wizard === "progress" ? 3 : 0;
   const bands = {
     "not-ready": t.bandNotReady,
     "needs-work": t.bandNeedsWork,
     "nearly-ready": t.bandNearly,
     ready: t.bandReady,
   };
-  const stageLabel = {
-    sending: t.sending,
-    reading: t.reading,
-    agent: t.agent,
-    saving: t.saving,
-  };
 
   return (
-    <div className="stack">
-      <section className="grid items-start gap-8 lg:grid-cols-[1.2fr_0.8fr]">
-        <div>
-          <p className="text-sm font-bold text-[var(--green)]">{t.eyebrow}</p>
-          <h1 className="mt-4 max-w-[18ch] text-4xl font-bold leading-tight md:text-5xl">{t.heroTitle}</h1>
-          <p className="mt-4 max-w-xl text-lg leading-relaxed">{t.heroBody}</p>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--quiet)]">{t.notAdvice}</p>
-        </div>
-        <RouteDrawing />
-      </section>
-
-      <section className="grid items-start gap-6 border-t border-[var(--ink)] pt-8 lg:grid-cols-[auto_1fr]">
-        <DocumentStack />
-        <div>
-          <h2 className="text-2xl font-bold">{t.problemTitle}</h2>
-          <p className="mt-3 max-w-2xl leading-relaxed">{t.problemBody}</p>
-        </div>
-      </section>
-
-      <section className="border-t border-[var(--ink)] pt-8">
-        <h2 className="text-2xl font-bold">{t.agentsTitle}</h2>
-        <p className="mt-3 max-w-2xl leading-relaxed">{t.agentsBody}</p>
-        <h3 className="mt-6 text-lg font-bold">{t.pipelineTitle}</h3>
-        <ol className="pipeline mt-4 max-w-xl">
-          <li><strong>{t.step1}</strong></li>
-          <li><strong>{t.tool1}</strong></li>
-          <li><strong>{t.tool2}</strong></li>
-          <li><strong>{t.tool3}</strong></li>
-          <li><strong>{t.tool4}</strong></li>
-          <li><strong>{t.step3}</strong></li>
+    <div className="grid gap-4">
+      {wizard !== "home" && (
+        <ol className="grid grid-cols-3 gap-2 text-center text-sm font-bold" aria-label={t.pipelineTitle}>
+          {[t.stepCountry, t.stepPapers, t.stepResult].map((label, index) => (
+            <li key={label} className="card py-2" aria-current={stepNo === index + 1 ? "step" : undefined}>
+              <span className="block text-[var(--green)]" dir="ltr">{index + 1}</span>
+              {label}
+            </li>
+          ))}
         </ol>
-      </section>
+      )}
 
-      <section id="try" className="sheet" aria-busy={busy}>
-        <h2 className="text-2xl font-bold">{t.uploadTitle}</h2>
-        <p className="mt-2 text-sm leading-relaxed">{t.privacy}</p>
-        <form className="mt-4 stack" onSubmit={startUpload}>
-          <label className="font-bold" htmlFor="files">{t.uploadHint}</label>
-          <input
-            ref={inputRef}
-            id="files"
-            name="files"
-            type="file"
-            multiple
-            accept="application/pdf,image/jpeg,image/png,image/webp"
-            className="block min-h-11 w-full"
-            aria-describedby="files-help"
-            onChange={(event) => void onFiles(event.target.files)}
-          />
-          <p id="files-help" className="text-sm text-[var(--quiet)]">{t.uploadBody}</p>
-          <ul>
-            {files.map((file) => (
-              <li key={`${file.name}-${file.size}`} dir="ltr">{file.name} · {file.size.toLocaleString("en-GB")} bytes</li>
+      {wizard === "home" && (
+        <>
+          <section className="grid items-center gap-4 md:grid-cols-[1fr_auto]">
+            <div>
+              <h1 className="text-3xl font-bold leading-snug md:text-4xl">{t.homeLead}</h1>
+              {prefs.lang === "ur" && <p className="roman" dir="ltr">{t.startRoman}</p>}
+              <p className="lock mt-4"><LockIcon />{t.lockBadge}</p>
+            </div>
+            <div className="flex justify-center gap-4" aria-hidden="true">
+              <WomanMark />
+              <ParentMark />
+            </div>
+          </section>
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {[t.tileKami, t.tileNaam, t.tileInkar, t.tileTheek].map((label) => (
+              <li key={label} className="tile">{label}</li>
             ))}
           </ul>
-          <div className="flex flex-wrap gap-3">
-            <button className="btn" type="submit" disabled={busy || files.length === 0}>{t.uploadButton}</button>
-            <button className="btn-line" type="button" onClick={clearFiles} disabled={busy || files.length === 0}>{t.clearFiles}</button>
+          {recent.length > 0 && (
+            <section>
+              <h2 className="text-xl font-bold">{t.recentTitle}</h2>
+              <ul className="mt-2">
+                {recent.map((audit) => (
+                  <li key={audit.id}>
+                    <a className="card mt-2 flex min-h-12 items-center justify-between" href={`/audit/${audit.id}`}>
+                      <span className="font-bold">{audit.applicantName}</span>
+                      <span dir="ltr">{audit.score} · {bands[bandOf(audit.score)]}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <div className="dock">
+            <button className="btn" type="button" onClick={() => setWizard("country")}>{t.startCta}</button>
           </div>
-        </form>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button className="btn-line" type="button" disabled={busy} onClick={() => startDemo("fatima")}>{t.fatimaCta}</button>
-          <button className="btn-line" type="button" disabled={busy} onClick={() => startDemo("hassan")}>{t.hassanCta}</button>
-        </div>
-        <p className="mt-3 text-sm text-[var(--quiet)]">{t.fictional}. {t.fatimaBody}</p>
-        {error && (
-          <p role="alert" className="alert mt-4" tabIndex={-1}>
-            {error} {t.recovery}
-          </p>
-        )}
-        <section ref={progressRef} tabIndex={-1} aria-live="polite" className="live mt-6">
-          <h3 className="font-bold">{busy ? t.reading : t.recorderTitle}</h3>
-          <ol className="mt-3">
+        </>
+      )}
+
+      {wizard === "country" && (
+        <>
+          <h1 className="text-3xl font-bold">{t.countryTitle}</h1>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t.countryTitle}>
+            {([
+              ["uk-student", t.countryUkStudent],
+              ["uk-visitor", t.countryUkVisit],
+              ["schengen", t.countryFrance],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" className="tile" role="radio" aria-checked={country === id} onClick={() => setCountry(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="dock flex gap-2">
+            <button className="btn-line" type="button" onClick={() => setWizard("home")}>{t.backStep}</button>
+            <button className="btn" type="button" disabled={!country} onClick={() => setWizard("papers")}>{t.nextStep}</button>
+          </div>
+        </>
+      )}
+
+      {wizard === "papers" && (
+        <>
+          <h1 className="text-3xl font-bold">{t.stepPapers}</h1>
+          <p className="lock"><LockIcon />{t.lockBadge}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <button className="tile" type="button" onClick={() => cameraRef.current?.click()}>{t.photoCta}</button>
+            <button className="tile" type="button" onClick={() => pdfRef.current?.click()}>{t.pdfCta}</button>
+          </div>
+          <GoodPhoto />
+          <p>{t.goodPhoto}. {t.whatsappHint}</p>
+          <input ref={cameraRef} className="sr-only" tabIndex={-1} aria-hidden="true" type="file" accept="image/*" capture="environment" multiple onChange={(event) => void addFiles(event.target.files)} />
+          <input ref={pdfRef} id="files" className="sr-only" tabIndex={-1} aria-hidden="true" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple onChange={(event) => void addFiles(event.target.files)} />
+          <ul>
+            {files.map((file) => (
+              <li key={`${file.name}-${file.size}`} className="card mt-2" dir="ltr">{file.name}</li>
+            ))}
+          </ul>
+          {error && <p role="alert" className="alert">{error} {t.recovery}</p>}
+          <div className="grid grid-cols-2 gap-3">
+            <button className="btn-line" type="button" disabled={busy} onClick={() => startDemo("fatima")}>{t.fatimaCta}</button>
+            <button className="btn-line" type="button" disabled={busy} onClick={() => startDemo("hassan")}>{t.hassanCta}</button>
+          </div>
+          <p className="text-sm text-[var(--quiet)]">{t.fictional}</p>
+          <div className="dock flex gap-2">
+            <button className="btn-line" type="button" onClick={() => setWizard("country")}>{t.backStep}</button>
+            <button className="btn" type="button" disabled={!files.length} onClick={() => void startUpload()}>{t.uploadButton}</button>
+          </div>
+        </>
+      )}
+
+      {wizard === "progress" && (
+        <section ref={progressRef} tabIndex={-1} aria-live="polite" aria-busy={busy}>
+          <h1 className="text-3xl font-bold">{t.stepResult}</h1>
+          <ol className="mt-4 grid gap-2">
             {STAGES.map((stage, index) => {
               const state = stageIndex < 0 ? "wait" : index < stageIndex ? "done" : index === stageIndex ? "current" : "wait";
               const word = state === "done" ? t.stepDone : state === "current" ? t.stepNow : t.stepWait;
               return (
-                <li key={stage} data-state={state} className="flex min-h-11 items-center justify-between gap-4 border-t border-[var(--line)]">
+                <li key={stage} data-state={state} className="card flex min-h-12 items-center justify-between">
                   <span>{stageLabel[stage]}</span>
-                  <span className="text-sm">{word}</span>
+                  <span>{word}</span>
                 </li>
               );
             })}
           </ol>
-          {steps.length > 0 && (
-            <ol className="mt-4">
-              {steps.map((step, index) => (
-                <li key={`${step.tool}-${index}`} className="border-t border-[var(--line)] py-2">
-                  <span className="font-bold">{prefs.lang === "ur" ? step.titleUr : step.titleEn}</span>
-                  <span className="mt-1 block text-sm">{prefs.lang === "ur" ? step.resultSummaryUr : step.resultSummaryEn}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {busy && (
-            <button className="btn mt-4" type="button" onClick={stop}>{t.cancelCheck}</button>
-          )}
-          <p className="mt-2 text-sm text-[var(--quiet)]">{t.escapeHint}</p>
-        </section>
-      </section>
-
-      <details className="border-t border-[var(--ink)] py-4">
-        <summary className="min-h-11 cursor-pointer font-bold">{t.statusTitle}</summary>
-        <dl className="mt-3">
-          <div className="grid gap-1 border-t border-[var(--line)] py-2 sm:grid-cols-[8rem_1fr]"><dt>Gemini</dt><dd>{health.gemini === "vertex-express" ? t.geminiExpress : health.gemini === "vertex" ? t.geminiVertex : health.gemini === "api-key" ? t.geminiOn : t.geminiOff}</dd></div>
-          <div className="grid gap-1 border-t border-[var(--line)] py-2 sm:grid-cols-[8rem_1fr]"><dt>Model</dt><dd dir="ltr">{health.model}</dd></div>
-          <div className="grid gap-1 border-t border-[var(--line)] py-2 sm:grid-cols-[8rem_1fr]"><dt>Voice</dt><dd>{health.tts === "credentials" ? t.ttsOn : health.tts === "api-key" ? t.ttsKey : t.ttsOff}</dd></div>
-          <div className="grid gap-1 border-t border-[var(--line)] py-2 sm:grid-cols-[8rem_1fr]"><dt>Files</dt><dd>{t.filesNotStored}</dd></div>
-        </dl>
-      </details>
-
-      <section>
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="text-2xl font-bold">{t.recentTitle}</h2>
-          <a className="btn-line" href="/history">{t.historyLink}</a>
-        </div>
-        {recent.length === 0 ? <p className="mt-4 text-[var(--quiet)]">{t.recentEmpty}</p> : (
-          <ul className="mt-4">
-            {recent.map((audit) => (
-              <li key={audit.id} className="border-t border-[var(--line)]">
-                <a className="grid min-h-11 gap-1 py-3 sm:grid-cols-[1fr_auto]" href={`/audit/${audit.id}`}>
-                  <span className="font-bold">{audit.applicantName}</span>
-                  <span dir="ltr">{audit.score} · {bands[bandOf(audit.score)]}</span>
-                </a>
+          <ol className="mt-3">
+            {steps.map((step, index) => (
+              <li key={`${step.tool}-${index}`} className="card mt-2">
+                <p className="font-bold">{prefs.lang === "ur" ? step.titleUr : step.titleEn}</p>
+                <p>{prefs.lang === "ur" ? step.resultSummaryUr : step.resultSummaryEn}</p>
               </li>
             ))}
-          </ul>
-        )}
-      </section>
+          </ol>
+          {error && <p role="alert" className="alert mt-3">{error}</p>}
+          <p className="sr-only">{health.model}</p>
+          <div className="dock">
+            <button className="btn" type="button" onClick={stop} disabled={!busy}>{t.cancelCheck}</button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

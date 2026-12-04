@@ -38,6 +38,49 @@ export function DocumentStack() {
   );
 }
 
+export function WomanMark() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" width="48" height="48">
+      <circle cx="32" cy="22" r="10" fill="#f0d2b4" stroke="#14221c" />
+      <path d="M16 22 Q32 8 48 22 L46 34 Q32 28 18 34 Z" fill="#0b5c42" stroke="#14221c" />
+      <path d="M20 40 Q32 34 44 40 L48 62 H16 Z" fill="#1f7a5a" stroke="#14221c" />
+    </svg>
+  );
+}
+
+export function ParentMark() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" width="48" height="48">
+      <circle cx="32" cy="20" r="10" fill="#e6c2a0" stroke="#14221c" />
+      <path d="M22 18 Q32 12 42 18" fill="none" stroke="#6b7280" strokeWidth="2" />
+      <path d="M18 38 Q32 30 46 38 L50 62 H14 Z" fill="#245c48" stroke="#14221c" />
+    </svg>
+  );
+}
+
+export function GoodPhoto() {
+  return (
+    <svg viewBox="0 0 220 120" role="img" aria-labelledby="goodPhotoTitle" width="100%" height="120">
+      <title id="goodPhotoTitle">A flat bright page with all four corners inside the photo</title>
+      <rect width="220" height="120" rx="12" fill="#e7f6ef" />
+      <rect x="70" y="18" width="80" height="52" rx="4" fill="#fff" stroke="#14221c" />
+      <path d="M78 30 H142 M78 40 H130 M78 50 H138" stroke="#2c3b34" />
+      <circle cx="40" cy="78" r="10" fill="#fff6dc" stroke="#8a5a00" />
+      <path d="M40 70 V86 M32 78 H48" stroke="#8a5a00" />
+      <text x="56" y="82" fill="#14221c" fontSize="12">4 corners</text>
+    </svg>
+  );
+}
+
+export function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20">
+      <rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="#0b5c42" strokeWidth="2" />
+      <path d="M8 10 V7 a4 4 0 0 1 8 0 V10" fill="none" stroke="#0b5c42" strokeWidth="2" />
+    </svg>
+  );
+}
+
 export function Stamp({ label }: { label: string }) {
   return (
     <svg viewBox="0 0 160 160" aria-hidden="true" width="96" height="96">
