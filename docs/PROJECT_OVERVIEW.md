@@ -77,7 +77,7 @@ Families typically discover these problems *after* paying hundreds of dollars in
 
 ### 4.2 Global 8-Destination Pre-Check Wizard & Custom Visuals
 - Supports **8 destination routes** out of the box: **UK Student**, **UK Visitor**, **Schengen / Europe**, **Canada**, **USA**, **Australia**, **UAE & Gulf**, and **Other Country**.
-- Simple 3-step guided flow: **1. Home** → **2. Country** → **3. Papers**, with live server status chips (Gemini AI, Voice Audio, Storage), `lucide-react` icons, and **4 custom Gemini-generated illustrations** (`parwaaz-emblem.png`, `hero-parwaaz.png`, `global-flight.png`, and `good-photo-guide.png`).
+- Simple 3-step guided flow: **1. Home** → **2. Country** → **3. Papers**, with live server status chips (Gemini AI, Voice Audio, Storage), `lucide-react` icons, and **4 custom Gemini-generated WebP illustrations** (`parwaaz-emblem.webp`, `hero-parwaaz.webp`, `global-flight.webp`, and `good-photo-guide.webp`).
 
 ### 4.3 Multimodal Document Ingestion (PDFs & Phone Photos)
 - Accepts up to **6 files** per audit in **PDF, JPEG, PNG, or WebP** format (capped at **4 MB per file** and **4 MB combined**).

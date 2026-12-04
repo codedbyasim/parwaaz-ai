@@ -14,11 +14,12 @@ export function BrandMark({
 }) {
   return (
     <img
-      src="/images/parwaaz-emblem.png"
+      src="/images/parwaaz-emblem.webp"
       alt={decorative ? "" : alt || "Parwaaz"}
       aria-hidden={decorative ? true : undefined}
       width={size}
       height={size}
+      decoding="async"
       className={className}
     />
   );
@@ -27,10 +28,12 @@ export function BrandMark({
 export function HeroIllustration({ alt }: { alt: string }) {
   return (
     <img
-      src="/images/hero-parwaaz.png"
+      src="/images/hero-parwaaz.webp"
       alt={alt}
       width={800}
       height={600}
+      decoding="async"
+      fetchPriority="high"
       className="h-auto w-full rounded-2xl border border-[var(--line)] object-cover shadow-sm"
     />
   );
@@ -39,10 +42,12 @@ export function HeroIllustration({ alt }: { alt: string }) {
 export function GoodPhoto({ alt }: { alt: string }) {
   return (
     <img
-      src="/images/good-photo-guide.png"
+      src="/images/good-photo-guide.webp"
       alt={alt}
       width={800}
       height={450}
+      loading="lazy"
+      decoding="async"
       className="aspect-video w-full rounded-xl border border-[var(--line)] object-cover"
     />
   );
@@ -51,10 +56,12 @@ export function GoodPhoto({ alt }: { alt: string }) {
 export function GlobalFlightMap({ alt }: { alt: string }) {
   return (
     <img
-      src="/images/global-flight.png"
+      src="/images/global-flight.webp"
       alt={alt}
       width={800}
       height={450}
+      loading="lazy"
+      decoding="async"
       className="aspect-video w-full rounded-xl border border-[var(--line)] object-cover"
     />
   );

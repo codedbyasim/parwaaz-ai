@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -484,7 +485,7 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
                   const band = bandOf(audit.score);
                   return (
                     <li key={audit.id}>
-                      <a
+                      <Link
                         className="card flex min-h-14 flex-wrap items-center justify-between gap-2 no-underline hover:border-[var(--green)]"
                         href={`/audit/${audit.id}`}
                       >
@@ -492,7 +493,7 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
                         <span className={`score-pill ${BAND_PILL_TONE[band]}`}>
                           <bdi dir="ltr">{audit.score}/100</bdi> · {bands[band]}
                         </span>
-                      </a>
+                      </Link>
                     </li>
                   );
                 })}

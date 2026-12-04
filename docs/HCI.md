@@ -1,11 +1,11 @@
 # How the interface follows HCI
 
-Parwaaz is a global visa-file pre-check for **every Pakistani going abroad** — across the UK, Schengen/Europe, Canada, the USA, Australia, the UAE & Gulf, and other international destinations — designed for both the applicant and the parent who will hear the result. The visual language is a paper file on a desk: Atkinson Hyperlegible, Noto Nastaliq Urdu, Gemini-generated illustrations (`/images/parwaaz-emblem.png`, `/images/hero-parwaaz.png`, `/images/global-flight.png`, `/images/good-photo-guide.png`), crisp `lucide-react` icons, and a green/red/amber traffic-light system. No glassmorphism, decorative emoji, or inline style attributes.
+Parwaaz is a global visa-file pre-check for **every Pakistani going abroad** — across the UK, Schengen/Europe, Canada, the USA, Australia, the UAE & Gulf, and other international destinations — designed for both the applicant and the parent who will hear the result. The visual language is a paper file on a desk: Atkinson Hyperlegible, Noto Nastaliq Urdu, Gemini-generated illustrations (`/images/parwaaz-emblem.webp`, `/images/hero-parwaaz.webp`, `/images/global-flight.webp`, `/images/good-photo-guide.webp`), crisp `lucide-react` icons, and a green/red/amber traffic-light system. No glassmorphism, decorative emoji, or inline style attributes.
 
 ## Nielsen
 
 1. **Visibility of status.** Live status chips on the Home screen show whether the AI reader (`gemini-3.5-flash`), Cloud Text-to-Speech (`Cloud TTS` / browser fallback), and storage (`Postgres` / `SQLite`) are reachable. While a check runs, four stages stay on screen: sending, reading, working out the sums, saving. Each is Waiting, Happening now, or Done. Tool rows appear as the agents finish, with what they found. The region is `aria-live="polite"`.
-2. **Match with the real world.** The words are fee, CNIC, NOC, bank statement, refusal, and score. Urdu uses Nastaliq and short sentences. The Home global destinations card (`/images/global-flight.png`) and Step 1 **8-destination grid** frame routes from Pakistan to the UK, Europe/Schengen, Canada, the USA, Australia, the UAE & Gulf, and Other countries.
+2. **Match with the real world.** The words are fee, CNIC, NOC, bank statement, refusal, and score. Urdu uses Nastaliq and short sentences. The Home global destinations card (`/images/global-flight.webp`) and Step 1 **8-destination grid** frame routes from Pakistan to the UK, Europe/Schengen, Canada, the USA, Australia, the UAE & Gulf, and Other countries.
 3. **User control.** Escape or Stop ends the wait. Clear all and per-file remove buttons manage the chosen papers. Back leaves a step or result. Delete asks for a second press.
 4. **Consistency.** One green primary button, one outline button, the same 3-step stepper (`Country` -> `Papers` -> `Result`), and the same CSP-safe `<progress>` score meter and pill badge on results.
 5. **Error prevention.** The browser and the server both reject more than six files, single or combined uploads over 4 MB, and anything that is not PDF, JPEG, PNG, or WebP. Delete is a two-step control.
@@ -17,7 +17,7 @@ Parwaaz is a global visa-file pre-check for **every Pakistani going abroad** —
 
 ## Gestalt, hierarchy, F and Z
 
-The hero (with `/images/hero-parwaaz.png`), the four feature tiles, the global destinations showcase (`/images/global-flight.png`), and the kitchen-table story are grouped cleanly with bordered cards. The title is the largest type. On a wide screen the hero illustration sits beside the lead text and status chips (a Z). On a phone the same order stacks (an F down the page). Related checks sit in one pipeline list.
+The hero (with `/images/hero-parwaaz.webp`), the four feature tiles, the global destinations showcase (`/images/global-flight.webp`), and the kitchen-table story are grouped cleanly with bordered cards. The title is the largest type. On a wide screen the hero illustration sits beside the lead text and status chips (a Z). On a phone the same order stacks (an F down the page). Related checks sit in one pipeline list.
 
 ## Fitts and Hick
 
@@ -33,11 +33,11 @@ About 85% of the people who will use this are not technical. The screen follows 
 
 | Pattern | Borrowed from | What we did |
 | --- | --- | --- |
-| Big language cards before anything else | JazzCash, Easypaisa, Daraz language gates | The first screen is two large cards, اردو and English, paired with `/images/parwaaz-emblem.png`. Urdu is listed first. Roman Urdu sits under Nastaliq headings. |
+| Big language cards before anything else | JazzCash, Easypaisa, Daraz language gates | The first screen is two large cards, اردو and English, paired with `/images/parwaaz-emblem.webp`. Urdu is listed first. Roman Urdu sits under Nastaliq headings. |
 | Icon tiles with a short label | JazzCash and Easypaisa home grids, Foodpanda category chips | The problem is four `lucide-react` icon tiles (money short, name differs, old refusal, what to fix), not a wall of text. |
 | 8-destination selector grid | Travel & remittance country pickers | Step 1 presents an 8-destination responsive grid (`UK Study`, `UK Visit`, `Europe / Schengen`, `Canada`, `United States`, `Australia`, `UAE & Gulf`, `Other Country`) with `lucide-react` icons. |
 | One step, one button | NADRA Pak ID and bank onboarding | A stepper says `1 Country`, `2 Papers`, `3 Result` (`1 ملک`, `2 کاغذ`, `3 نتیجہ`). The bottom dock on a phone keeps a clear 48px primary button. |
-| Camera first | WhatsApp and Careem document photos | "Take a photo" opens the back camera (`capture="environment"`). The Gemini-generated `/images/good-photo-guide.png` shows a flat, bright page with all four corners, paired with a WhatsApp-photo hint. |
+| Camera first | WhatsApp and Careem document photos | "Take a photo" opens the back camera (`capture="environment"`). The Gemini-generated `/images/good-photo-guide.webp` shows a flat, bright page with all four corners, paired with a WhatsApp-photo hint. |
 | Traffic-light result | Meezan and HBL alerts, Careem trip status | Red, amber, and green cards with `lucide-react` severity icons. The score uses a CSP-safe `<progress>` meter. Each card has **Listen** (سنیں) powered by Cloud TTS with browser fallback. |
 | Share on WhatsApp | How families actually forward a result | One button opens WhatsApp with the score, top flags, and link (or private-check note). No full CNIC is included. |
 | Trust badge | Easypaisa and bank lock marks | A lock badge says the papers are not saved. Help opens a short Urdu FAQ, the way a helpline script is written. |

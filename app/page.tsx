@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const ownerHash = await readOwnerHash();
   const [health, recent] = await Promise.all([
-    getHealth(),
+    getHealth({ fast: true }),
     ownerHash ? listAudits(ownerHash, 5).catch(() => []) : Promise.resolve([]),
   ]);
   return <HomeView health={health} recent={recent} />;

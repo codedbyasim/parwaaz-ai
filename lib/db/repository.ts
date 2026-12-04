@@ -110,23 +110,36 @@ async function postgresDriver(url: string): Promise<Driver> {
   const postgres = (await import("postgres")).default;
   const { drizzle } = await import("drizzle-orm/postgres-js");
   const client = postgres(url, {
-    max: 1,
+    max: 3,
     prepare: false,
     ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : "require",
   });
   if (!globalStore.parwaazSchemaReady) {
     try {
-      await client.begin(async (tx) => {
-        await tx`SELECT pg_advisory_xact_lock(842150451)`;
-        await tx.unsafe(CREATE_AUDITS);
-        await tx.unsafe(CREATE_USAGE);
-        await tx.unsafe(CREATE_RATES);
-        await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
-        await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
-        await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'ready'`;
-        await tx`ALTER TABLE usage_events ALTER COLUMN id TYPE text`;
-        await tx`ALTER TABLE usage_events ALTER COLUMN audit_id TYPE text`;
-      });
+      const check = await client<{ ok: boolean }[]>`
+        SELECT (
+          to_regclass('public.audits') IS NOT NULL
+          AND to_regclass('public.usage_events') IS NOT NULL
+          AND to_regclass('public.rate_buckets') IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'audits' AND column_name = 'status'
+          )
+        ) AS ok
+      `;
+      if (!check[0]?.ok) {
+        await client.begin(async (tx) => {
+          await tx`SELECT pg_advisory_xact_lock(842150451)`;
+          await tx.unsafe(CREATE_AUDITS);
+          await tx.unsafe(CREATE_USAGE);
+          await tx.unsafe(CREATE_RATES);
+          await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
+          await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
+          await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'ready'`;
+          await tx`ALTER TABLE usage_events ALTER COLUMN id TYPE text`;
+          await tx`ALTER TABLE usage_events ALTER COLUMN audit_id TYPE text`;
+        });
+      }
       globalStore.parwaazSchemaReady = true;
     } catch (error) {
       await client.end({ timeout: 1 }).catch(() => undefined);
@@ -354,9 +367,14 @@ async function driver(): Promise<Driver> {
     );
   }
   const current = await globalStore.parwaazDriver;
-  if (Date.now() - (globalStore.parwaazPurgedAt ?? 0) > 60_000) {
+  const purgeInterval = current.kind === "postgres" ? 300_000 : 60_000;
+  if (Date.now() - (globalStore.parwaazPurgedAt ?? 0) > purgeInterval) {
     globalStore.parwaazPurgedAt = Date.now();
-    await current.purge(cutoffIso());
+    if (current.kind === "postgres") {
+      void current.purge(cutoffIso()).catch(() => undefined);
+    } else {
+      await current.purge(cutoffIso());
+    }
   }
   return current;
 }

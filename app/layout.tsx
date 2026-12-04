@@ -10,6 +10,7 @@ const sans = Atkinson_Hyperlegible({
   subsets: ["latin"],
   weight: ["400", "700"],
   variable: "--font-sans-family",
+  display: "swap",
 });
 
 const urdu = Noto_Nastaliq_Urdu({
@@ -25,6 +26,8 @@ const mono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
   variable: "--font-mono-family",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
