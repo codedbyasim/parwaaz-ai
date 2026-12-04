@@ -4,6 +4,10 @@
 
 Parwaaz AI
 
+## Google Cloud usage
+
+Google Cloud credits on project **Devfest buildathon** run Vertex AI Gemini 3.5 Flash in express mode. The same key sends PDFs and photos, forced function calls, and a Google Search grounding attempt for current visa rules. If grounding is refused, the app says so and uses the dated official-source notes in the repo. Token totals are on `/usage`. Cloud Text-to-Speech refuses this key, so Urdu audio falls back to the browser and the text stays on the page.
+
 ## Description
 
 Pakistani families lose months to visa refusals a careful reading would have caught: a lump sum parked for nine days, a CNIC digit that does not match the NOC, funds below the subsistence rule, or an old refusal nobody answered. Parwaaz is a mobile PWA with a Gemini agent at the centre of that check. The applicant uploads a bank statement, CNIC, NOC, tax return and any refusal letter. Gemini 3.5 Flash reads the pages and calls deterministic TypeScript tools for money-parking, Levenshtein name and number checks, funds against the UK Student or France reference amounts, and refusal-clause mapping. The result is a file-health score, a fix for each flag, an English cover letter that admits a shortfall, and a plain-Urdu briefing via Cloud Text-to-Speech so a parent can hear it. High-contrast type, an Urdu interface, and two fictional packets let a judge run the whole path without real documents.

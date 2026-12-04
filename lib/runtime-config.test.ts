@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { GoogleGenAI } from "@google/genai";
 import { geminiModel, geminiMode, getClient } from "./gemini";
-import { storeUpload } from "./storage";
+import { describeUpload } from "./storage";
 
 const TOUCHED = [
   "GOOGLE_GENAI_USE_VERTEXAI",
@@ -91,9 +91,9 @@ test("DATABASE_URL keeps uploads in memory", async () => {
   try {
     clearGeminiEnv();
     process.env.DATABASE_URL = "postgres://user:pass@ep-example.neon.tech/neondb?sslmode=require";
-    const stored = await storeUpload("statement.pdf", Buffer.from("%PDF"), "application/pdf");
+    const stored = await describeUpload("statement.pdf", Buffer.from("%PDF-1.4"), "application/pdf");
     assert.equal(stored.storage, "memory");
-    assert.equal(stored.bytes, 4);
+    assert.equal(stored.bytes, 8);
     assert.match(stored.sha256, /^[a-f0-9]{64}$/);
     assert.equal(stored.name, "statement.pdf");
   } finally {

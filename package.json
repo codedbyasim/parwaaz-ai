@@ -8,7 +8,7 @@
     "start": "next start -H 0.0.0.0",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test lib/engine.test.ts lib/runtime-config.test.ts",
+    "test": "tsx --test lib/engine.test.ts lib/runtime-config.test.ts lib/security.test.ts",
     "samples": "tsx scripts/write-samples.ts",
     "db:migrate": "tsx lib/db/migrate.ts"
   },
@@ -17,7 +17,6 @@
     "@google-cloud/text-to-speech": "^7.2.0",
     "@google/genai": "^3.7.0",
     "@libsql/client": "^0.18.0",
-    "@vercel/blob": "^2.9.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
@@ -45,5 +44,8 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "overrides": {
+    "postcss": "8.5.34"
   }
 }

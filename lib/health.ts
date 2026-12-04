@@ -15,10 +15,6 @@ export async function getHealth(): Promise<HealthStatus> {
     model: geminiModel(),
     tts: ttsMode() ?? "missing",
     database,
-    blob: process.env.BLOB_READ_WRITE_TOKEN
-      ? "vercel"
-      : process.env.DATABASE_URL
-        ? "memory"
-        : "local",
+    blob: "not-stored",
   };
 }

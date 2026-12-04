@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Parwaaz">
-  <rect width="64" height="64" rx="0" fill="#1b3a2f"/>
-  <path d="M12 36 L52 14 L30 52 L27 37 Z" fill="#fffaf3"/>
-  <path d="M27 37 L52 14 L32 40 Z" fill="#f0c27a"/>
+  <rect width="64" height="64" fill="#0c4a32"/>
+  <circle cx="14" cy="46" r="3" fill="#f7f3ea"/>
+  <path d="M14 46 C 26 46, 34 24, 50 18" fill="none" stroke="#f7f3ea" stroke-width="2"/>
+  <path d="M44 12 L56 18 L46 26 Z" fill="#f7f3ea"/>
 </svg>

@@ -2,13 +2,17 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  poweredByHeader: false,
   outputFileTracingIncludes: {
     "/": ["./drizzle/**/*"],
     "/history": ["./drizzle/**/*"],
+    "/usage": ["./drizzle/**/*"],
     "/audit/[id]": ["./drizzle/**/*"],
     "/api/audits": ["./drizzle/**/*"],
     "/api/audits/[id]": ["./drizzle/**/*"],
+    "/api/audits/[id]/report": ["./drizzle/**/*"],
     "/api/health": ["./drizzle/**/*"],
+    "/api/tts": ["./drizzle/**/*"],
   },
   serverExternalPackages: [
     "@google-cloud/text-to-speech",

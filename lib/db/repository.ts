@@ -1,11 +1,13 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
-import { desc, eq } from "drizzle-orm";
-import type { AuditPayload, AuditSummary } from "@/lib/domain";
+import { desc, eq, sql } from "drizzle-orm";
+import type { AuditPayload, AuditSummary, ModelCall } from "@/lib/domain";
 import { dataDir } from "@/lib/data-dir";
-import { audits } from "@/lib/db/schema";
-import { auditsSqlite } from "@/lib/db/sqlite-schema";
+import { audits, usageEvents } from "@/lib/db/schema";
+import { auditsSqlite, usageEventsSqlite } from "@/lib/db/sqlite-schema";
+import { logError, maskPii, RETENTION_DAYS } from "@/lib/security";
 
-const CREATE_SQL = `
+const CREATE_AUDITS = `
 CREATE TABLE IF NOT EXISTS audits (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL,
@@ -14,10 +16,34 @@ CREATE TABLE IF NOT EXISTS audits (
   applicant_name TEXT NOT NULL,
   score INTEGER NOT NULL,
   engine TEXT NOT NULL,
-  payload TEXT NOT NULL
+  payload TEXT NOT NULL,
+  owner_hash TEXT NOT NULL DEFAULT '',
+  visibility TEXT NOT NULL DEFAULT 'private'
 )`;
 
-type Row = {
+const CREATE_USAGE = `
+CREATE TABLE IF NOT EXISTS usage_events (
+  id TEXT PRIMARY KEY,
+  audit_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  model TEXT NOT NULL,
+  input_tokens INTEGER NOT NULL,
+  output_tokens INTEGER NOT NULL,
+  total_tokens INTEGER NOT NULL,
+  latency_ms INTEGER NOT NULL,
+  ok INTEGER NOT NULL,
+  note TEXT NOT NULL
+)`;
+
+const CREATE_RATES = `
+CREATE TABLE IF NOT EXISTS rate_buckets (
+  id TEXT PRIMARY KEY,
+  hits INTEGER NOT NULL,
+  reset_at TEXT NOT NULL
+)`;
+
+type AuditRow = {
   id: string;
   createdAt: string;
   mode: string;
@@ -26,58 +52,125 @@ type Row = {
   score: number;
   engine: string;
   payload: string;
+  ownerHash: string;
+  visibility: string;
 };
 
-type Driver =
-  | { kind: "postgres"; insert: (row: Row) => Promise<void>; get: (id: string) => Promise<Row | null>; list: (limit: number) => Promise<Row[]> }
-  | { kind: "sqlite"; insert: (row: Row) => Promise<void>; get: (id: string) => Promise<Row | null>; list: (limit: number) => Promise<Row[]> };
+type Driver = {
+  kind: "postgres" | "sqlite";
+  insertAudit: (row: AuditRow) => Promise<void>;
+  getAudit: (id: string) => Promise<AuditRow | null>;
+  listAudits: (ownerHash: string, limit: number) => Promise<AuditRow[]>;
+  deleteAudit: (id: string, ownerHash: string) => Promise<boolean>;
+  insertUsage: (rows: UsageRow[]) => Promise<void>;
+  usageTotals: () => Promise<UsageTotal[]>;
+  purge: (cutoffIso: string) => Promise<void>;
+  rate: (id: string, limit: number, windowMs: number) => Promise<boolean>;
+};
+
+type UsageRow = {
+  id: string;
+  auditId: string;
+  createdAt: string;
+  agent: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  latencyMs: number;
+  ok: number;
+  note: string;
+};
+
+export type UsageTotal = {
+  model: string;
+  agent: string;
+  calls: number;
+  totalTokens: number;
+};
 
 const globalStore = globalThis as unknown as { parwaazDriver?: Promise<Driver> };
 
-function rowValues(row: Row) {
-  return {
-    id: row.id,
-    createdAt: row.createdAt,
-    mode: row.mode,
-    destination: row.destination,
-    applicantName: row.applicantName,
-    score: row.score,
-    engine: row.engine,
-    payload: row.payload,
-  };
+function cutoffIso(): string {
+  return new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
 }
 
 async function postgresDriver(url: string): Promise<Driver> {
   const postgres = (await import("postgres")).default;
   const { drizzle } = await import("drizzle-orm/postgres-js");
-  const sql = postgres(url, {
+  const { migrate } = await import("drizzle-orm/postgres-js/migrator");
+  const client = postgres(url, {
     max: 1,
     prepare: false,
     ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : "require",
   });
+  await client`SELECT pg_advisory_lock(842150451)`;
   try {
-    const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    const folder = path.join(process.cwd(), "drizzle");
-    await migrate(drizzle(sql), { migrationsFolder: folder });
-  } catch (error) {
-    console.error("Drizzle migrate failed, applying the base table", error);
-    await sql.unsafe(CREATE_SQL);
+    try {
+      await migrate(drizzle(client), { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    } catch (error) {
+      logError("Drizzle migrate failed, applying the base tables", error);
+    }
+    await client.unsafe(CREATE_AUDITS);
+    await client.unsafe(CREATE_USAGE);
+    await client.unsafe(CREATE_RATES);
+    // CREATE_* are fixed DDL strings, not request data.
+    await client`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
+    await client`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
+  } finally {
+    await client`SELECT pg_advisory_unlock(842150451)`;
   }
-  const db = drizzle(sql, { schema: { audits } });
+  const db = drizzle(client, { schema: { audits, usageEvents } });
   return {
     kind: "postgres",
-    async insert(row) {
-      await db.insert(audits).values(rowValues(row)).onConflictDoUpdate({
-        target: audits.id,
-        set: rowValues(row),
-      });
+    async insertAudit(row) {
+      await db.insert(audits).values(row).onConflictDoUpdate({ target: audits.id, set: row });
     },
-    async get(id) {
+    async getAudit(id) {
       const rows = await db.select().from(audits).where(eq(audits.id, id)).limit(1);
       return rows[0] ?? null;
     },
-    async list(limit: number) {
-      return db.select().from(audits).orderBy(desc(audits.createdAt)).limit(limit);
+    async listAudits(ownerHash, limit) {
+      return db.select().from(audits).where(eq(audits.ownerHash, ownerHash)).orderBy(desc(audits.createdAt)).limit(limit);
+    },
+    async deleteAudit(id, ownerHash) {
+      const rows = await db.delete(audits).where(sql`${audits.id} = ${id} AND ${audits.ownerHash} = ${ownerHash}`).returning({ id: audits.id });
+      if (rows.length) await db.delete(usageEvents).where(eq(usageEvents.auditId, id));
+      return rows.length > 0;
+    },
+    async insertUsage(rows) {
+      if (!rows.length) return;
+      await db.insert(usageEvents).values(rows);
+    },
+    async usageTotals() {
+      const rows = await db
+        .select({
+          model: usageEvents.model,
+          agent: usageEvents.agent,
+          calls: sql<number>`count(*)::int`,
+          totalTokens: sql<number>`coalesce(sum(${usageEvents.totalTokens}), 0)::int`,
+        })
+        .from(usageEvents)
+        .groupBy(usageEvents.model, usageEvents.agent);
+      return rows;
+    },
+    async purge(cutoff) {
+      await db.delete(audits).where(sql`${audits.createdAt} < ${cutoff}`);
+      await db.delete(usageEvents).where(sql`${usageEvents.createdAt} < ${cutoff}`);
+      await client`DELETE FROM rate_buckets WHERE reset_at < ${new Date().toISOString()}`;
+    },
+    async rate(id, limit, windowMs) {
+      const now = new Date();
+      const reset = new Date(now.getTime() + windowMs).toISOString();
+      const rows = await client<{ hits: number }[]>`
+        INSERT INTO rate_buckets (id, hits, reset_at)
+        VALUES (${id}, 1, ${reset})
+        ON CONFLICT (id) DO UPDATE SET
+          hits = CASE WHEN rate_buckets.reset_at < ${now.toISOString()} THEN 1 ELSE rate_buckets.hits + 1 END,
+          reset_at = CASE WHEN rate_buckets.reset_at < ${now.toISOString()} THEN ${reset} ELSE rate_buckets.reset_at END
+        RETURNING hits
+      `;
+      return Number(rows[0]?.hits ?? 1) <= limit;
     },
   };
 }
@@ -87,53 +180,95 @@ async function sqliteDriver(): Promise<Driver> {
   const { drizzle } = await import("drizzle-orm/libsql");
   const file = path.join(dataDir(), "parwaaz.db");
   const client = createClient({ url: `file:${file}` });
-  await client.execute(CREATE_SQL);
-  const db = drizzle(client, { schema: { auditsSqlite } });
+  await client.execute(CREATE_AUDITS);
+  await client.execute(CREATE_USAGE);
+  await client.execute(CREATE_RATES);
+  await client.execute("ALTER TABLE audits ADD COLUMN owner_hash TEXT NOT NULL DEFAULT ''").catch(() => undefined);
+  await client.execute("ALTER TABLE audits ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private'").catch(() => undefined);
+  const db = drizzle(client, { schema: { auditsSqlite, usageEventsSqlite } });
   return {
     kind: "sqlite",
-    async insert(row) {
-      await db.insert(auditsSqlite).values(rowValues(row)).onConflictDoUpdate({
-        target: auditsSqlite.id,
-        set: rowValues(row),
-      });
+    async insertAudit(row) {
+      await db.insert(auditsSqlite).values(row).onConflictDoUpdate({ target: auditsSqlite.id, set: row });
     },
-    async get(id) {
+    async getAudit(id) {
       const rows = await db.select().from(auditsSqlite).where(eq(auditsSqlite.id, id)).limit(1);
       return rows[0] ?? null;
     },
-    async list(limit: number) {
-      return db.select().from(auditsSqlite).orderBy(desc(auditsSqlite.createdAt)).limit(limit);
+    async listAudits(ownerHash, limit) {
+      return db
+        .select()
+        .from(auditsSqlite)
+        .where(eq(auditsSqlite.ownerHash, ownerHash))
+        .orderBy(desc(auditsSqlite.createdAt))
+        .limit(limit);
+    },
+    async deleteAudit(id, ownerHash) {
+      const rows = await db
+        .delete(auditsSqlite)
+        .where(sql`${auditsSqlite.id} = ${id} AND ${auditsSqlite.ownerHash} = ${ownerHash}`)
+        .returning({ id: auditsSqlite.id });
+      if (rows.length) await db.delete(usageEventsSqlite).where(eq(usageEventsSqlite.auditId, id));
+      return rows.length > 0;
+    },
+    async insertUsage(rows) {
+      if (!rows.length) return;
+      await db.insert(usageEventsSqlite).values(rows);
+    },
+    async usageTotals() {
+      const rows = await db
+        .select({
+          model: usageEventsSqlite.model,
+          agent: usageEventsSqlite.agent,
+          calls: sql<number>`count(*)`,
+          totalTokens: sql<number>`coalesce(sum(${usageEventsSqlite.totalTokens}), 0)`,
+        })
+        .from(usageEventsSqlite)
+        .groupBy(usageEventsSqlite.model, usageEventsSqlite.agent);
+      return rows.map((row) => ({ ...row, calls: Number(row.calls), totalTokens: Number(row.totalTokens) }));
+    },
+    async purge(cutoff) {
+      await db.delete(auditsSqlite).where(sql`${auditsSqlite.createdAt} < ${cutoff}`);
+      await db.delete(usageEventsSqlite).where(sql`${usageEventsSqlite.createdAt} < ${cutoff}`);
+      await client.execute({ sql: "DELETE FROM rate_buckets WHERE reset_at < ?", args: [new Date().toISOString()] });
+    },
+    async rate(id, limit, windowMs) {
+      const now = new Date();
+      const reset = new Date(now.getTime() + windowMs).toISOString();
+      const existing = await client.execute({ sql: "SELECT hits, reset_at FROM rate_buckets WHERE id = ?", args: [id] });
+      const row = existing.rows[0] as { hits?: number; reset_at?: string } | undefined;
+      if (!row || String(row.reset_at) < now.toISOString()) {
+        await client.execute({
+          sql: "INSERT INTO rate_buckets (id, hits, reset_at) VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET hits = 1, reset_at = excluded.reset_at",
+          args: [id, reset],
+        });
+        return true;
+      }
+      const hits = Number(row.hits ?? 0) + 1;
+      await client.execute({ sql: "UPDATE rate_buckets SET hits = ? WHERE id = ?", args: [hits, id] });
+      return hits <= limit;
     },
   };
+}
+
+export function resetDatabaseForTests(): void {
+  globalStore.parwaazDriver = undefined;
+}
+
+async function driver(): Promise<Driver> {
+  if (!globalStore.parwaazDriver) {
+    globalStore.parwaazDriver = process.env.DATABASE_URL ? postgresDriver(process.env.DATABASE_URL) : sqliteDriver();
+  }
+  const current = await globalStore.parwaazDriver;
+  await current.purge(cutoffIso());
+  return current;
 }
 
 export function databaseKind(): "postgres" | "sqlite" {
   return process.env.DATABASE_URL ? "postgres" : "sqlite";
 }
 
-async function driver(): Promise<Driver> {
-  if (!globalStore.parwaazDriver) {
-    globalStore.parwaazDriver = process.env.DATABASE_URL
-      ? postgresDriver(process.env.DATABASE_URL)
-      : sqliteDriver();
-  }
-  return globalStore.parwaazDriver;
-}
-
-function toRow(audit: AuditPayload): Row {
-  return {
-    id: audit.id,
-    createdAt: audit.createdAt,
-    mode: audit.mode,
-    destination: audit.file.destination,
-    applicantName: audit.file.applicantName,
-    score: audit.score,
-    engine: audit.engine,
-    payload: JSON.stringify(audit),
-  };
-}
-
-function toSummary(row: Row): AuditSummary {
+function toSummary(row: AuditRow): AuditSummary {
   return {
     id: row.id,
     createdAt: row.createdAt,
@@ -145,22 +280,80 @@ function toSummary(row: Row): AuditSummary {
   };
 }
 
-export async function saveAudit(audit: AuditPayload): Promise<void> {
-  await (await driver()).insert(toRow(audit));
+export async function saveAudit(
+  audit: AuditPayload,
+  access: { ownerHash: string; visibility: "public" | "private" },
+): Promise<AuditPayload> {
+  const masked = maskPii({ ...audit, visibility: access.visibility });
+  const current = await driver();
+  await current.insertAudit({
+    id: masked.id,
+    createdAt: masked.createdAt,
+    mode: masked.mode,
+    destination: masked.file.destination,
+    applicantName: masked.file.applicantName,
+    score: masked.score,
+    engine: masked.engine,
+    payload: JSON.stringify(masked),
+    ownerHash: access.ownerHash,
+    visibility: access.visibility,
+  });
+  return masked;
 }
 
-export async function getAudit(id: string): Promise<AuditPayload | null> {
-  const row = await (await driver()).get(id);
+export async function recordUsage(auditId: string, calls: ModelCall[]): Promise<void> {
+  if (!calls.length) return;
+  const current = await driver();
+  const createdAt = new Date().toISOString();
+  await current.insertUsage(
+    calls.map((call, index) => ({
+      id: `${auditId}:${call.agent}:${index}`,
+      auditId,
+      createdAt,
+      agent: call.agent,
+      model: call.model,
+      inputTokens: call.inputTokens,
+      outputTokens: call.outputTokens,
+      totalTokens: call.totalTokens,
+      latencyMs: call.latencyMs,
+      ok: call.ok ? 1 : 0,
+      note: call.note.slice(0, 180),
+    })),
+  );
+}
+
+export async function getAudit(
+  id: string,
+  ownerHash: string | null,
+): Promise<{ audit: AuditPayload; canDelete: boolean } | null> {
+  const row = await (await driver()).getAudit(id);
   if (!row) return null;
-  return JSON.parse(row.payload) as AuditPayload;
+  const owned = Boolean(ownerHash) && row.ownerHash === ownerHash;
+  if (row.visibility !== "public" && !owned) return null;
+  return { audit: JSON.parse(row.payload) as AuditPayload, canDelete: owned };
 }
 
-export async function listAudits(limit = 12): Promise<AuditSummary[]> {
-  const rows = await (await driver()).list(limit);
+export async function listAudits(ownerHash: string, limit = 12): Promise<AuditSummary[]> {
+  if (!ownerHash) return [];
+  const rows = await (await driver()).listAudits(ownerHash, limit);
   return rows.map(toSummary);
 }
 
+export async function deleteAudit(id: string, ownerHash: string): Promise<boolean> {
+  if (!ownerHash) return false;
+  return (await driver()).deleteAudit(id, ownerHash);
+}
+
+export async function usageTotals(): Promise<UsageTotal[]> {
+  return (await driver()).usageTotals();
+}
+
+export async function allowRate(action: "audit" | "tts", ip: string): Promise<boolean> {
+  const limit = action === "audit" ? 8 : 30;
+  const hashed = createHash("sha256").update(`${action}:${ip}`).digest("hex").slice(0, 32);
+  return (await driver()).rate(`${action}:${hashed}`, limit, 10 * 60 * 1000);
+}
+
 export async function pingDatabase(): Promise<"postgres" | "sqlite"> {
-  const current = await driver();
-  return current.kind;
+  return (await driver()).kind;
 }

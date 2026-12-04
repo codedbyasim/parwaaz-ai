@@ -1,33 +1,27 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, IBM_Plex_Mono, Noto_Naskh_Arabic, Public_Sans } from "next/font/google";
+import { Atkinson_Hyperlegible, IBM_Plex_Mono, Noto_Nastaliq_Urdu } from "next/font/google";
 import { cookies } from "next/headers";
 import { PrefsProvider } from "@/components/prefs";
 import { ServiceWorker, Shell } from "@/components/shell";
 import { parsePrefs } from "@/lib/prefs";
 import "./globals.css";
 
-const display = Fraunces({
+const sans = Atkinson_Hyperlegible({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-display",
+  weight: ["400", "700"],
+  variable: "--font-sans-family",
 });
 
-const sans = Public_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-public",
-});
-
-const urdu = Noto_Naskh_Arabic({
+const urdu = Noto_Nastaliq_Urdu({
   subsets: ["arabic"],
-  weight: ["400", "600", "700"],
+  weight: ["400", "700"],
   variable: "--font-urdu-family",
 });
 
 const mono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
-  variable: "--font-plex",
+  variable: "--font-mono-family",
 });
 
 export const metadata: Metadata = {
@@ -43,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1b3a2f",
+  themeColor: "#0c4a32",
   width: "device-width",
   initialScale: 1,
 };
@@ -56,7 +50,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html
       lang={prefs.lang}
       dir={prefs.lang === "ur" ? "rtl" : "ltr"}
-      className={`${display.variable} ${sans.variable} ${urdu.variable} ${mono.variable}${prefs.hc ? " hc" : ""}${prefs.lg ? " lg" : ""}`}
+      className={`${sans.variable} ${urdu.variable} ${mono.variable}${prefs.hc ? " hc" : ""}${prefs.lg ? " lg" : ""}`}
     >
       <body className="min-h-screen antialiased">
         <PrefsProvider initial={raw}>

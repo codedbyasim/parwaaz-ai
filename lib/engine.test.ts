@@ -141,6 +141,7 @@ test("sqlite stores and reads an audit", async () => {
   process.env.DATA_DIR = dir;
   try {
     const db = await import("./db/repository");
+    db.resetDatabaseForTests();
     const file = hassanFile();
     const tools = runTools(file, AS_OF);
     const audit = buildAudit({
@@ -154,12 +155,16 @@ test("sqlite stores and reads an audit", async () => {
       engine: "demo-runtime",
       documents: [],
     });
-    await db.saveAudit(audit);
-    const loaded = await db.getAudit("pw_db");
-    assert.equal(loaded?.score, 96);
-    assert.equal(loaded?.file.applicantName, "Hassan Raza");
-    const list = await db.listAudits();
+    const owner = "ab".repeat(32);
+    const other = "cd".repeat(32);
+    await db.saveAudit(audit, { ownerHash: owner, visibility: "private" });
+    const loaded = await db.getAudit("pw_db", owner);
+    assert.equal(loaded?.audit.score, 96);
+    assert.equal(loaded?.canDelete, true);
+    assert.equal(await db.getAudit("pw_db", other), null);
+    const list = await db.listAudits(owner);
     assert.equal(list[0]?.id, "pw_db");
+    assert.equal((await db.listAudits(other)).length, 0);
     assert.equal(await db.pingDatabase(), "sqlite");
   } finally {
     if (previous === undefined) delete process.env.DATABASE_URL;

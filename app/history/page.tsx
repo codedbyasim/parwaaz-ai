@@ -1,51 +1,45 @@
 import Link from "next/link";
 import { listAudits } from "@/lib/db/repository";
 import { bandOf } from "@/lib/domain";
+import { copy } from "@/lib/i18n";
+import { readOwnerHash } from "@/lib/owner";
+import { cookies } from "next/headers";
+import { parsePrefs } from "@/lib/prefs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const bands = {
-  "not-ready": "Not ready to file",
-  "needs-work": "Needs work",
-  "nearly-ready": "Nearly ready",
-  ready: "Ready to review",
-} as const;
-
 export default async function HistoryPage() {
-  const audits = await listAudits(100).catch(() => []);
+  const jar = await cookies();
+  const t = copy[parsePrefs(jar.get("parwaaz")?.value).lang];
+  const ownerHash = await readOwnerHash();
+  const audits = ownerHash ? await listAudits(ownerHash, 100).catch(() => []) : [];
+  const bands = {
+    "not-ready": t.bandNotReady,
+    "needs-work": t.bandNeedsWork,
+    "nearly-ready": t.bandNearly,
+    ready: t.bandReady,
+  } as const;
   return (
     <section>
-      <p className="kicker">The desk</p>
-      <h1 className="display mt-3 text-5xl">Past readings</h1>
-      <p className="mt-3 max-w-xl text-[var(--quiet)]">
-        Every audit stored on this server, newest first. A demo fallback is marked. A live Gemini reading is marked too.
-      </p>
+      <h1 className="text-4xl font-bold">{t.recentTitle}</h1>
+      <p className="mt-3 max-w-xl text-[var(--quiet)]">{t.retentionNote} {t.privacy}</p>
       {audits.length === 0 ? (
-        <p className="mt-8 border-t border-[var(--ink)] py-8 text-[var(--quiet)]">
-          No file has been read on this desk yet.{" "}
-          <Link className="underline underline-offset-4" href="/">
-            Open a sample
-          </Link>
-          .
-        </p>
+        <p className="mt-8">{t.recentEmpty} <Link className="underline" href="/#try">{t.fatimaCta}</Link></p>
       ) : (
-        <div className="ledger mt-8">
+        <ul className="mt-8">
           {audits.map((audit) => (
-            <Link key={audit.id} href={`/audit/${audit.id}`}>
-              <span className="text-sm font-semibold uppercase tracking-wide text-[var(--quiet)]">
-                {audit.destination}
-                <span className="mt-1 block normal-case tracking-normal">
-                  {audit.engine === "gemini" ? "Live Gemini" : "Demo fallback"}
+            <li key={audit.id} className="border-t border-[var(--ink)]">
+              <Link className="grid min-h-11 gap-1 py-4 sm:grid-cols-[1fr_auto]" href={`/audit/${audit.id}`}>
+                <span>
+                  <span className="block text-sm">{audit.engine === "gemini" ? t.liveGemini : t.fallbackDemo}</span>
+                  <span className="text-2xl font-bold">{audit.applicantName}</span>
                 </span>
-              </span>
-              <span className="display text-3xl">{audit.applicantName}</span>
-              <span className="font-semibold" dir="ltr">
-                {audit.score} · {bands[bandOf(audit.score)]}
-              </span>
-            </Link>
+                <span dir="ltr">{audit.score} · {bands[bandOf(audit.score)]}</span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </section>
   );

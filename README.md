@@ -84,9 +84,29 @@ Google Cloud is the model and the voice. Both are optional at runtime so the dem
 
 If Cloud TTS is not configured, or the API key is not allowed to call it, the play button uses the browser `speechSynthesis` API with `ur-PK`. The Urdu text stays on screen either way. If Gemini is not configured, **Try Fatima's file** and **Try Hassan's file** still run the four tools on the bundled extraction and label the result as a demo.
 
+## For judges
+
+| Criterion | Where it shows up |
+| --- | --- |
+| Idea and uniqueness | The kitchen-table visa file is the job. An agent reads the pages. Fixed checks do the sums the agent must not change. |
+| End-to-end | Upload a PDF or photo, or open Fatima or Hassan. You get a score, fixes, an English letter, Urdu you can play, a PDF report, and a saved reading. |
+| UI/UX | The home page tells that story in order: the problem, the agents, then one action. See `docs/HCI.md`. |
+| Shippability | `main` deploys on Vercel. `DATABASE_URL` is pooled Postgres. The table is migrated on first use under a Postgres advisory lock. |
+| Use of agents | Planner, document reader (structured schema, then an allowlisted tool call if the schema is refused), risk agent (function calls into the four checks), rules agent (Google Search grounding, or the dated rules in `lib/requirements.ts` if the key refuses search), advisor (letter and Urdu). |
+| Local solution | CNIC, NOC, PKR, Urdu for the parent, UK Student and France amounts Pakistani applicants actually file against. |
+| Accessibility and inclusion | Urdu in Noto Nastaliq and RTL, large text, high contrast, keyboard, plain language, and spoken Urdu. Cloud TTS is tried and, if this key is refused, the browser voice plays and the text stays on screen. |
+
+### Google Cloud usage
+
+Credits on the Google Cloud project **Devfest buildathon** pay for Vertex AI Gemini 3.5 Flash in express mode (`GOOGLE_GENAI_USE_VERTEXAI=true`, `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash:generateContent`, header `x-goog-api-key`). That call is multimodal (PDF and photos), uses function calling, and tries Google Search grounding for the rules agent. Token counts and latency for each agent are stored without the documents and shown on `/usage` and in **Behind the scenes**. Cloud Text-to-Speech was checked with this key and refuses it, so voice falls back to the browser. The key is not in the client bundle, `/api/health`, or git.
+
+## Security and privacy
+
+Uploads are identity documents. The server reads them in memory and does not store the file. CNIC and account numbers are masked before a reading is saved. Readings last 7 days, and the owner can delete one sooner. An audit id is 256 bits of randomness. A private reading also needs the `parwaaz_owner` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` in production). History lists only that browser's readings. Practice files stay open because the people are fictional. Document text is untrusted data, tools are allowlisted, and model citations are kept only when the host is an official government site. See `SECURITY.md`.
+
 ## Accessibility
 
-- Fraunces for display, Public Sans for text, Noto Naskh Arabic for Urdu, IBM Plex Mono for the recorder.
+- Atkinson Hyperlegible for Latin text, Noto Nastaliq Urdu for Urdu, IBM Plex Mono for the model log.
 - Base type is 18px, with a larger-text toggle.
 - English / اردو toggles the interface and `dir`. Findings and the briefing exist in both languages. The embassy letter stays in English.
 - A high-contrast theme: black, white, and yellow.

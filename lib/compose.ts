@@ -9,8 +9,11 @@ import {
   type AuditPayload,
   type ChecklistItem,
   type Finding,
+  type GroundingInfo,
+  type ModelCall,
   type StoredDocument,
   type TraceStep,
+  type ValueEstimate,
   type VisaFile,
 } from "@/lib/domain";
 import type { ToolBundle } from "@/lib/tools";
@@ -222,6 +225,10 @@ export function buildAudit(args: {
   demoNoteUr?: string;
   documents: StoredDocument[];
   prose?: { summaryEn?: string; summaryUr?: string; coverLetter?: string };
+  usage?: ModelCall[];
+  grounding?: GroundingInfo;
+  estimate?: ValueEstimate;
+  visibility?: "public" | "private";
 }): AuditPayload {
   const rank: Record<Finding["severity"], number> = { critical: 0, major: 1, minor: 2, info: 3 };
   const findings = [...args.tools.findings].sort((a, b) => rank[a.severity] - rank[b.severity]);
@@ -252,6 +259,24 @@ export function buildAudit(args: {
     funds: args.tools.funds.data,
     parking: args.tools.parking.data,
     consistency: args.tools.consistency.data,
+    usage: args.usage ?? [],
+    grounding: args.grounding ?? {
+      status: "skipped",
+      noteEn: "No live rules check was run.",
+      noteUr: "قواعد کی براہ راست جانچ نہیں ہوئی۔",
+      sources: [],
+    },
+    estimate: args.estimate ?? {
+      feeLowPkr: 15000,
+      feeHighPkr: 50000,
+      daysLow: 3,
+      daysHigh: 10,
+      minutesHere: 5,
+      noteEn:
+        "Estimate of a typical Pakistani visa-consultant file review in 2026, not a quotation. This desk does not replace a licensed adviser.",
+      noteUr: "یہ 2026 کی عام کنسلٹنٹ فیس کا اندازہ ہے، قیمت نہیں۔ یہ جائزہ مشیر کی جگہ نہیں۔",
+    },
+    visibility: args.visibility ?? (args.mode === "demo" ? "public" : "private"),
   };
 }
 

@@ -1,3 +1,6 @@
+import { ttsBodySchema } from "@/lib/api-schemas";
+import { allowRate } from "@/lib/db/repository";
+import { clientIp, logError } from "@/lib/security";
 import { synthesizeUrdu, ttsConfigured } from "@/lib/tts";
 
 export const runtime = "nodejs";
@@ -5,14 +8,24 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as { text?: string };
-  const text = (body.text ?? "").trim();
-  if (!text) return Response.json({ error: "No text to speak." }, { status: 400 });
+  const allowed = await allowRate("tts", clientIp(request)).catch(() => true);
+  if (!allowed) {
+    return Response.json(
+      { fallback: true, reason: "Too many voice requests. The text is still on the page.", text: "" },
+      { status: 429 },
+    );
+  }
+  const json = await request.json().catch(() => null);
+  const parsed = ttsBodySchema.safeParse(json);
+  if (!parsed.success) {
+    return Response.json({ error: "There is no briefing text to speak." }, { status: 400 });
+  }
+  const text = parsed.data.text;
   if (!ttsConfigured()) {
     return Response.json({
       fallback: true,
-      reason: "Google Cloud Text-to-Speech is not configured. Playing with the browser voice.",
-      text: text.slice(0, 4500),
+      reason: "Cloud voice is not configured. Playing with the browser voice.",
+      text,
     });
   }
   try {
@@ -20,8 +33,8 @@ export async function POST(request: Request) {
     if (!spoken) {
       return Response.json({
         fallback: true,
-        reason: "Cloud TTS returned no audio. Playing with the browser voice.",
-        text: text.slice(0, 4500),
+        reason: "Cloud voice did not answer. Playing with the browser voice.",
+        text,
       });
     }
     return new Response(new Uint8Array(spoken.audio), {
@@ -32,11 +45,11 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    console.error("TTS failed", error);
+    logError("tts", error);
     return Response.json({
       fallback: true,
-      reason: "Cloud TTS failed. Playing with the browser voice.",
-      text: text.slice(0, 4500),
+      reason: "Cloud voice failed. Playing with the browser voice.",
+      text,
     });
   }
 }

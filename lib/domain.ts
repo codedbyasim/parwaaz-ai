@@ -126,12 +126,41 @@ export interface ChecklistItem {
   ur: string;
 }
 
+export interface ModelCall {
+  agent: "planner" | "reader" | "risk" | "rules" | "advisor";
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  latencyMs: number;
+  ok: boolean;
+  note: string;
+}
+
+export interface GroundingInfo {
+  status: "live" | "refused" | "curated" | "skipped";
+  noteEn: string;
+  noteUr: string;
+  sources: { title: string; url: string; asOf: string }[];
+}
+
+export interface ValueEstimate {
+  feeLowPkr: number;
+  feeHighPkr: number;
+  daysLow: number;
+  daysHigh: number;
+  minutesHere: number;
+  noteEn: string;
+  noteUr: string;
+}
+
 export interface AuditPayload {
   id: string;
   createdAt: string;
   asOf: string;
   mode: "live" | "demo";
   engine: "gemini" | "demo-runtime";
+  visibility: "public" | "private";
   demoNoteEn?: string;
   demoNoteUr?: string;
   file: VisaFile;
@@ -147,6 +176,9 @@ export interface AuditPayload {
   funds: FundsView | null;
   parking: ParkingView | null;
   consistency: ConsistencyView | null;
+  usage: ModelCall[];
+  grounding: GroundingInfo;
+  estimate: ValueEstimate;
 }
 
 export interface FundsView {
@@ -210,7 +242,7 @@ export interface HealthStatus {
   model: string;
   tts: "credentials" | "api-key" | "missing";
   database: "postgres" | "sqlite" | "unavailable";
-  blob: "vercel" | "memory" | "local";
+  blob: "vercel" | "memory" | "local" | "not-stored";
 }
 
 export const WEIGHT: Record<Severity, number> = {

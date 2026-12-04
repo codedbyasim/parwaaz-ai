@@ -97,6 +97,35 @@ export interface Copy {
   audioCloud: string;
   audioBrowser: string;
   noUrduVoice: string;
+  problemTitle: string;
+  problemBody: string;
+  agentsTitle: string;
+  agentsBody: string;
+  pipelineTitle: string;
+  privacy: string;
+  retentionNote: string;
+  deleteAudit: string;
+  confirmDelete: string;
+  downloadReport: string;
+  behindTitle: string;
+  estimateTitle: string;
+  usageTitle: string;
+  usageBody: string;
+  usageEmpty: string;
+  cancelCheck: string;
+  stopped: string;
+  sending: string;
+  stepWait: string;
+  stepNow: string;
+  stepDone: string;
+  recovery: string;
+  filesNotStored: string;
+  tooMany: string;
+  tooBig: string;
+  badType: string;
+  anotherFile: string;
+  escapeHint: string;
+  clearFiles: string;
 }
 
 const en: Copy = {
@@ -104,9 +133,9 @@ const en: Copy = {
   brand: "Parwaaz",
   tagline: "Visa file audit",
   eyebrow: "GDG DevFest Buildathon 2026 · Agents of Change",
-  heroTitle: "Read the file before the embassy does.",
+  heroTitle: "Check the visa file before you pay the fee.",
   heroBody:
-    "Parwaaz is for a Pakistani applicant preparing a UK, Schengen, or student visa. A Gemini agent reads the bank statement, CNIC, NOC, tax return and any refusal letter. Deterministic checks then flag parked money, names that do not match, and funds that fall short. You get a score, the fixes, a cover letter, and a plain-Urdu briefing you can play aloud.",
+    "In Pakistan the file is still a pile on the kitchen table: bank pages, a CNIC, an NOC, sometimes a refusal. The fee is paid. Then the refusal names the thing nobody caught.",
   notAdvice:
     "Not legal advice, and not a decision by UKVI or any embassy. Sample people are fictional. Do not upload a real CNIC to a public demo.",
   fictional: "Fictional sample",
@@ -122,18 +151,18 @@ const en: Copy = {
   downloadPdfs: "Download the PDFs",
   uploadTitle: "Or upload a packet",
   uploadBody:
-    "PDF, photo, or the sample .txt. Up to 6 files, 4 MB each. Without a Gemini key, only the bundled sample format can be read.",
+    "PDF, JPEG, PNG, or WebP. Up to 6 files, 4 MB each. A real bank PDF needs the server key. The practice files below do not.",
   uploadButton: "Audit these files",
   uploadHint: "Bank statement, CNIC, NOC, tax return, refusal letter.",
   howTitle: "What happens to the file",
-  step1: "The agent reads the pages and calls submit_extracted_file with the names, balances and dates.",
-  step2: "Four TypeScript tools run. The model cannot change their arithmetic.",
-  step3: "You get a score, the fixes, an English draft letter, and Urdu audio.",
+  step1: "The reader looks at every page you give it.",
+  step2: "Four checks do the sums. The reader cannot change them.",
+  step3: "You get a score, the fixes, an English letter, and Urdu you can play.",
   toolsTitle: "The tools",
-  tool1: "detect_money_parking — closing balance, the 28-day minimum, and lump sums.",
-  tool2: "check_cross_document_consistency — names by Levenshtein distance, numbers exactly.",
-  tool3: "check_funds_against_subsistence — UK Student maintenance, or the France daily reference.",
-  tool4: "map_refusal_clauses — an old refusal mapped onto the paragraph that has to be answered.",
+  tool1: "Parked money: the lowest balance across 28 days, not the closing number.",
+  tool2: "Names and ID numbers. A one-digit slip still fails.",
+  tool3: "Funds against the UK student rule, or the France daily amount.",
+  tool4: "An old refusal, mapped to the paragraph you still have to answer.",
   statusTitle: "What this server can reach",
   geminiOn: "Gemini API connected",
   geminiExpress: "Vertex AI express mode connected",
@@ -205,6 +234,38 @@ const en: Copy = {
   audioCloud: "Voice: Google Cloud Text-to-Speech, ur-IN-Wavenet-A",
   audioBrowser: "Voice: this browser's Urdu speech. Cloud Text-to-Speech did not return audio.",
   noUrduVoice: "This browser has no Urdu voice. The briefing is on screen.",
+  problemTitle: "What goes wrong before the fee",
+  problemBody:
+    "A parent reads six months of bank pages. A cousin checks the CNIC against the NOC. A cash deposit that arrived too late, one wrong digit, or an old refusal nobody answered is easy to miss. The embassy does not miss it.",
+  agentsTitle: "One agent reads. Four checks do the sums.",
+  agentsBody:
+    "You give Parwaaz the same pile. The reader looks at the PDF or the photo. It cannot change the arithmetic. Parked money, names and numbers, the subsistence rule, and an old refusal are fixed checks. Then an advisor writes the score, the fixes, an English letter, and plain Urdu a parent can hear.",
+  pipelineTitle: "How the agents work",
+  privacy:
+    "Your papers stay in memory for this check only. We do not store the PDF or the photo. A CNIC or account number is masked before anything is saved. Readings are deleted after 7 days. You can delete yours now.",
+  retentionNote: "Saved for 7 days, then deleted.",
+  deleteAudit: "Delete this reading",
+  confirmDelete: "Yes, delete it",
+  downloadReport: "Download the PDF report",
+  behindTitle: "Behind the scenes",
+  estimateTitle: "Time and money, as an estimate",
+  usageTitle: "Google Cloud usage",
+  usageBody: "Token totals for Vertex AI calls on this server. No names and no documents.",
+  usageEmpty: "No model call has been recorded yet.",
+  cancelCheck: "Stop this check",
+  stopped: "Stopped. Your papers are still selected. If a reading was already saved, it is under Readings.",
+  sending: "Sending the papers",
+  stepWait: "Waiting",
+  stepNow: "Happening now",
+  stepDone: "Done",
+  recovery: "Change the papers and check again, or open Fatima's practice file.",
+  filesNotStored: "Papers are not stored",
+  tooMany: "Six files at a time. Remove the extra one and choose again.",
+  tooBig: "is over 4 MB. Photograph the page or make a smaller PDF.",
+  badType: "is not a PDF, JPEG, PNG, or WebP.",
+  anotherFile: "Check another file",
+  escapeHint: "Escape stops the check.",
+  clearFiles: "Clear the papers",
 };
 
 const ur: Copy = {
@@ -212,9 +273,9 @@ const ur: Copy = {
   brand: "پرواز",
   tagline: "ویزا فائل کا جائزہ",
   eyebrow: "جی ڈی جی ڈیو فیسٹ 2026 · ایجنٹس آف چینج",
-  heroTitle: "فائل سفارت خانے سے پہلے خود دیکھ لیں۔",
+  heroTitle: "فیس دینے سے پہلے فائل چیک کر لیں۔",
   heroBody:
-    "پرواز پاکستانی درخواست گزار کے لیے ہے، چاہے ویزا برطانیہ کا ہو، شینگن کا، یا طالب علم کا۔ جیمنائی ایجنٹ بینک اسٹیٹمنٹ، شناختی کارڈ، این او سی، ٹیکس اور انکار کا خط پڑھتا ہے۔ پھر مقررہ جانچیں بتاتی ہیں کہ رقم دیر سے آئی، نام نہیں ملتا، یا فنڈ کم ہیں۔ آپ کو اسکور، حل، کور لیٹر، اور سادہ اردو بریفنگ ملتی ہے جسے آپ سن بھی سکتے ہیں۔",
+    "پاکستان میں فائل اب بھی میز پر کاغذات کا ڈھیر ہوتی ہے۔ فیس دے دی جاتی ہے۔ پھر انکار اس بات کا نام لیتا ہے جو کوئی نہ دیکھ سکا۔",
   notAdvice:
     "یہ قانونی مشورہ نہیں، اور نہ یو کے وی آئی یا کسی سفارت خانے کا فیصلہ ہے۔ نمونے کے لوگ فرضی ہیں۔ عوامی ڈیمو پر اصل شناختی کارڈ نہ لگائیں۔",
   fictional: "فرضی نمونہ",
@@ -229,18 +290,18 @@ const ur: Copy = {
   downloadPdfs: "پی ڈی ایف ڈاؤن لوڈ کریں",
   uploadTitle: "یا اپنی فائل لگائیں",
   uploadBody:
-    "پی ڈی ایف، تصویر، یا نمونے کی ٹیکسٹ فائل۔ زیادہ سے زیادہ چھ فائلیں، ہر ایک چار ایم بی۔ جیمنائی کی کنجی کے بغیر صرف نمونہ پڑھا جا سکتا ہے۔",
+    "پی ڈی ایف، جے پی ای جی، پی این جی، یا ویب پی۔ چھ فائلیں، ہر ایک چار ایم بی۔ اصلی بینک پی ڈی ایف کے لیے سرور کی کنجی چاہیے۔ نیچے کی مشق فائلوں کے لیے نہیں۔",
   uploadButton: "ان فائلوں کا جائزہ لیں",
   uploadHint: "بینک اسٹیٹمنٹ، شناختی کارڈ، این او سی، ٹیکس، انکار کا خط۔",
   howTitle: "فائل کے ساتھ کیا ہوتا ہے",
-  step1: "ایجنٹ صفحات پڑھ کر submit_extracted_file بلاتا ہے: نام، بیلنس، تاریخیں۔",
-  step2: "چار ٹائپ اسکرپٹ ٹول چلتے ہیں۔ ماڈل ان کا حساب نہیں بدل سکتا۔",
+  step1: "قاری ہر صفحہ دیکھتا ہے۔",
+  step2: "چار جانچیں حساب کرتی ہیں۔ قاری انہیں نہیں بدل سکتا۔",
   step3: "آپ کو اسکور، حل، انگریزی خط، اور اردو آواز ملتی ہے۔",
   toolsTitle: "ٹولز",
-  tool1: "detect_money_parking — آخری بیلنس، اٹھائیس دن کی کم ترین رقم، اور اچانک بڑی جمع۔",
-  tool2: "check_cross_document_consistency — نام لیونشتائن فاصلے سے، نمبر حرف بہ حرف۔",
-  tool3: "check_funds_against_subsistence — برطانیہ کی رہائش کی رقم، یا فرانس کی روزانہ حوالہ رقم۔",
-  tool4: "map_refusal_clauses — پرانا انکار اس پیراگراف سے جو جواب مانگتا ہے۔",
+  tool1: "دیر سے آئی رقم: 28 دن کی کم ترین رقم، آخری بیلنس نہیں۔",
+  tool2: "نام اور شناختی نمبر۔ ایک ہندسے کا فرق بھی ناکام ہے۔",
+  tool3: "رقم بمقابلہ برطانیہ یا فرانس کا قاعدہ۔",
+  tool4: "پرانا انکار، اور وہ پیراگراف جس کا جواب اب بھی چاہیے۔",
   statusTitle: "یہ سرور کس سے جڑا ہے",
   geminiOn: "جیمنائی اے پی آئی جڑی ہے",
   geminiExpress: "ورٹیکس ایکسپریس موڈ جڑا ہے",
@@ -312,6 +373,38 @@ const ur: Copy = {
   audioCloud: "آواز: گوگل کلاؤڈ ٹیکسٹ ٹو اسپیچ، ur-IN-Wavenet-A",
   audioBrowser: "آواز: اس براؤزر کی اردو اسپیچ۔ کلاؤڈ نے آواز نہیں دی۔",
   noUrduVoice: "اس براؤزر میں اردو آواز نہیں۔ بریفنگ اسکرین پر لکھی ہے۔",
+  problemTitle: "فیس سے پہلے کیا گڑبڑ ہوتی ہے",
+  problemBody:
+    "کوئی بینک کے صفحات پڑھتا ہے۔ کوئی شناختی کارڈ اور این او سی ملاتا ہے۔ دیر سے آئی رقم، ایک غلط ہندسہ، یا پرانا انکار جس کا جواب نہیں، نظر سے چھوٹ جاتا ہے۔ سفارت خانہ نہیں چھوڑتا۔",
+  agentsTitle: "ایک ایجنٹ پڑھتا ہے۔ چار جانچیں حساب کرتی ہیں۔",
+  agentsBody:
+    "آپ وہی کاغذات دیتے ہیں۔ قاری پی ڈی ایف یا تصویر دیکھتا ہے۔ حساب وہ نہیں بدلتا۔ رقم، نام، قاعدہ، اور پرانا انکار مقررہ جانچیں ہیں۔ پھر مشیر اسکور، حل، انگریزی خط، اور سادہ اردو لکھتا ہے۔",
+  pipelineTitle: "ایجنٹ کیسے کام کرتے ہیں",
+  privacy:
+    "کاغذ صرف اس چیک کے لیے میموری میں رہتے ہیں۔ پی ڈی ایف محفوظ نہیں ہوتی۔ شناختی کارڈ کا نمبر چھپا کر رکھا جاتا ہے۔ سات دن بعد پڑھائی مٹ جاتی ہے۔ آپ ابھی بھی مٹا سکتے ہیں۔",
+  retentionNote: "سات دن، پھر حذف۔",
+  deleteAudit: "یہ پڑھائی مٹائیں",
+  confirmDelete: "ہاں، مٹا دیں",
+  downloadReport: "پی ڈی ایف رپورٹ ڈاؤن لوڈ کریں",
+  behindTitle: "پردے کے پیچھے",
+  estimateTitle: "وقت اور رقم، اندازہ",
+  usageTitle: "گوگل کلاؤڈ کا استعمال",
+  usageBody: "اس سرور پر ورٹیکس کالوں کے ٹوکن۔ نام اور دستاویز نہیں۔",
+  usageEmpty: "ابھی کوئی ماڈل کال درج نہیں۔",
+  cancelCheck: "یہ چیک روکیں",
+  stopped: "رک گیا۔ کاغذ اب بھی چنے ہوئے ہیں۔ اگر پڑھائی محفوظ ہو چکی ہو تو جائزوں میں ہوگی۔",
+  sending: "کاغذ بھیجے جا رہے ہیں",
+  stepWait: "انتظار",
+  stepNow: "ابھی ہو رہا ہے",
+  stepDone: "ہو گیا",
+  recovery: "کاغذ بدل کر دوبارہ چیک کریں، یا فاطمہ کی مشق فائل کھولیں۔",
+  filesNotStored: "کاغذ محفوظ نہیں ہوتے",
+  tooMany: "ایک وقت میں چھ فائلیں۔ اضافی ہٹا کر دوبارہ چنیں۔",
+  tooBig: "چار ایم بی سے بڑی ہے۔ صفحے کی تصویر لیں یا چھوٹی پی ڈی ایف بنائیں۔",
+  badType: "پی ڈی ایف، جے پی ای جی، پی این جی، یا ویب پی نہیں۔",
+  anotherFile: "دوسری فائل چیک کریں",
+  escapeHint: "Escape چیک روک دیتا ہے۔",
+  clearFiles: "کاغذ ہٹا دیں",
 };
 
 export const copy = { en, ur };

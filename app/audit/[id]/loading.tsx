@@ -1,7 +1,12 @@
+"use client";
+
+import { usePrefs } from "@/components/prefs";
+
 export default function Loading() {
-  return (
-    <p role="status" className="border-t border-[var(--ink)] py-10 text-lg">
-      Opening the file…
-    </p>
-  );
+  return <LoadingStatus />;
+}
+
+function LoadingStatus() {
+  const { t } = usePrefs();
+  return <p role="status" className="py-8 text-lg">{t.opening}</p>;
 }
