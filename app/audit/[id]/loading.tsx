@@ -1,6 +1,6 @@
 export default function Loading() {
   return (
-    <p className="rounded-2xl bg-[#fffdf8] p-5 text-lg font-bold" role="status">
+    <p role="status" className="border-t border-[var(--ink)] py-10 text-lg">
       Opening the file…
     </p>
   );

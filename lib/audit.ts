@@ -44,7 +44,7 @@ function demoNotes(engine: "gemini" | "demo-runtime", fallback?: string): { en: 
   }
   const extra = fallback ? ` ${fallback}` : "";
   return {
-      en: `Demo result. This person is fictional. Extraction came from the bundled sample, and the checks ran in TypeScript on this server. Connect GEMINI_API_KEY for a live multimodal audit.${extra}`,
+      en: `Demo fallback. GEMINI_API_KEY is not set, so Gemini was not called. This person is fictional and the checks ran in TypeScript on the bundled sample.${extra}`,
     ur: "ڈیمو نتیجہ۔ شخص فرضی ہے اور اندراج نمونے کی فائل سے ہے۔ چاروں جانچیں اسی سرور پر ٹائپ اسکرپٹ میں چلیں۔ لائیو آڈٹ کے لیے GEMINI_API_KEY لگائیں۔",
   };
 }

@@ -84,7 +84,7 @@ If Cloud TTS is not configured, the play button falls back to the browser `speec
 
 ## Accessibility
 
-- Atkinson Hyperlegible for English, Noto Naskh Arabic for Urdu.
+- Fraunces for display, Public Sans for text, Noto Naskh Arabic for Urdu, IBM Plex Mono for the recorder.
 - Base type is 18px, with a larger-text toggle.
 - English / اردو toggles the interface and `dir`. Findings and the briefing exist in both languages. The embassy letter stays in English.
 - A high-contrast theme: black, white, and yellow.
@@ -94,7 +94,7 @@ If Cloud TTS is not configured, the play button falls back to the browser `speec
 
 ## Stack
 
-- Next.js 15 App Router, TypeScript, Tailwind CSS 4, shadcn/ui
+- Next.js 15 App Router, TypeScript, Tailwind CSS 4, shadcn/ui kept for primitives
 - `@google/genai` tool calling
 - `@google-cloud/text-to-speech`
 - Drizzle ORM. `DATABASE_URL` uses Postgres (Neon or Supabase, pooled). With no URL, dev uses SQLite via libSQL under `./data` or `/tmp`.
@@ -118,7 +118,7 @@ npm run lint
 npm run build
 ```
 
-`npm run samples` rewrites the PDFs and text packets in `public/samples`.
+`npm run samples` rewrites the PDFs and text packets in `public/samples`. `npm run db:migrate` applies the Drizzle migration in `drizzle/` (Postgres when `DATABASE_URL` is set, otherwise the same table is created in SQLite). The server also migrates on first use.
 
 ## Environment
 
@@ -175,6 +175,14 @@ gcloud run deploy parwaaz \
   --port 8080 \
   --set-env-vars "GEMINI_API_KEY=YOUR_KEY,DATABASE_URL=YOUR_POOLED_URL,TTS_USE_ADC=1"
 ```
+
+Cloud Build, from this repo:
+
+```bash
+gcloud builds submit --config cloudbuild.yaml
+```
+
+Set `GEMINI_API_KEY`, `DATABASE_URL`, and `TTS_USE_ADC=1` on the Cloud Run service after the first deploy (do not put secrets in `cloudbuild.yaml`). The service account needs Cloud Text-to-Speech, and Vertex AI User if you use `GOOGLE_CLOUD_PROJECT` instead of an API key.
 
 Or build the image yourself:
 

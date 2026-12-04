@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { usePrefs } from "@/components/prefs";
 import { bandOf, type AuditSummary, type HealthStatus, type TraceStep } from "@/lib/domain";
 
-const STATUS: Record<string, keyof ReturnType<typeof usePrefs>["t"]> = {
+const STATUS: Record<string, "reading" | "agent" | "tools" | "saving"> = {
   reading: "reading",
   agent: "agent",
   tools: "tools",
@@ -29,6 +28,11 @@ export function HomeView({
   const [names, setNames] = useState<string[]>([]);
 
   async function consume(response: Response) {
+    if (!response.ok && !response.body) {
+      setError(t.failed);
+      setBusy(false);
+      return;
+    }
     if (!response.body) {
       setError(t.failed);
       setBusy(false);
@@ -95,7 +99,10 @@ export function HomeView({
   async function startUpload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = event.currentTarget.elements.namedItem("files");
-    if (!(input instanceof HTMLInputElement) || !input.files?.length) return;
+    if (!(input instanceof HTMLInputElement) || !input.files?.length) {
+      setError(t.noFileChosen);
+      return;
+    }
     const body = new FormData();
     for (const file of input.files) body.append("files", file);
     setBusy(true);
@@ -115,112 +122,122 @@ export function HomeView({
     health.gemini === "api-key" ? t.geminiOn : health.gemini === "vertex" ? t.geminiVertex : t.geminiOff;
   const database =
     health.database === "postgres" ? t.dbPostgres : health.database === "sqlite" ? t.dbSqlite : t.dbDown;
+  const bands = {
+    "not-ready": t.bandNotReady,
+    "needs-work": t.bandNeedsWork,
+    "nearly-ready": t.bandNearly,
+    ready: t.bandReady,
+  };
 
   return (
-    <div className="paper-grid flex flex-col gap-8">
-      <section className="rounded-3xl border-2 border-[#cbbba4] bg-[#fffdf8] p-5 shadow-[6px_6px_0_#123532]">
-        <p className="text-sm font-bold text-[#9a3412]">{t.eyebrow}</p>
-        <h1 className="mt-2 text-4xl font-bold leading-tight">{t.heroTitle}</h1>
-        <p className="mt-4 text-lg leading-relaxed">{t.heroBody}</p>
-        <p className="mt-4 text-base leading-relaxed text-[#433628]">{t.notAdvice}</p>
-      </section>
-
-      <section className="grid gap-4" aria-label={t.fictional}>
-        <article className="rounded-3xl border-2 border-[#9f1239] bg-[#fffdf8] p-5">
-          <p className="text-sm font-bold uppercase tracking-wide text-[#9f1239]">{t.fictional}</p>
-          <h2 className="mt-1 text-2xl font-bold">{t.fatimaTitle}</h2>
-          <p className="mt-2 leading-relaxed">{t.fatimaBody}</p>
-          <div className="mt-4 flex flex-col gap-3">
-            <Button
-              type="button"
-              className="h-auto min-h-12 w-full whitespace-normal px-4 py-3 text-base"
-              disabled={busy}
-              onClick={() => startDemo("fatima")}
-            >
+    <div>
+      <section className="grid items-start gap-10 border-b border-[var(--ink)] pb-10 lg:grid-cols-[1.4fr_0.8fr]">
+        <div>
+          <p className="kicker">{t.eyebrow}</p>
+          <h1 className="display mt-4 max-w-[14ch] text-[clamp(2.7rem,6.2vw,4.8rem)]">{t.heroTitle}</h1>
+          <p className="mt-6 max-w-[40rem] text-lg leading-relaxed text-[var(--quiet)]">{t.heroBody}</p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <button type="button" className="btn-ink" disabled={busy} onClick={() => startDemo("fatima")}>
               {t.fatimaCta}
-            </Button>
-            <SampleLinks id="fatima" packet={t.downloadPacket} pdfs={t.downloadPdfs} files={[
-              "fatima-application.pdf",
-              "fatima-bank-statement.pdf",
-              "fatima-cnic.pdf",
-              "fatima-noc.pdf",
-              "fatima-tax-return.pdf",
-              "fatima-refusal.pdf",
-            ]} />
-          </div>
-        </article>
-        <article className="rounded-3xl border-2 border-[#14532d] bg-[#fffdf8] p-5">
-          <p className="text-sm font-bold uppercase tracking-wide text-[#14532d]">{t.fictional}</p>
-          <h2 className="mt-1 text-2xl font-bold">{t.hassanTitle}</h2>
-          <p className="mt-2 leading-relaxed">{t.hassanBody}</p>
-          <div className="mt-4 flex flex-col gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-12 w-full whitespace-normal border-2 px-4 py-3 text-base"
-              disabled={busy}
-              onClick={() => startDemo("hassan")}
-            >
+            </button>
+            <button type="button" className="btn-line" disabled={busy} onClick={() => startDemo("hassan")}>
               {t.hassanCta}
-            </Button>
-            <SampleLinks id="hassan" packet={t.downloadPacket} pdfs={t.downloadPdfs} files={[
-              "hassan-application.pdf",
-              "hassan-bank-statement.pdf",
-              "hassan-cnic.pdf",
-              "hassan-noc.pdf",
-              "hassan-tax-return.pdf",
-              "hassan-itinerary.pdf",
-            ]} />
+            </button>
           </div>
-        </article>
-      </section>
-
-      <section className="rounded-3xl border-2 border-dashed border-[#123532] bg-[#fffdf8] p-5" aria-busy={busy}>
-        <h2 className="text-2xl font-bold">{t.uploadTitle}</h2>
-        <p className="mt-2 leading-relaxed">{t.uploadBody}</p>
-        <form className="mt-4 flex flex-col gap-3" onSubmit={startUpload}>
-          <label className="font-bold" htmlFor="files">
-            {t.uploadHint}
-          </label>
-          <input
-            id="files"
-            name="files"
-            type="file"
-            multiple
-            accept="application/pdf,image/jpeg,image/png,image/webp,text/plain,.txt"
-            className="block w-full text-base file:me-3 file:min-h-12 file:rounded-xl file:border-2 file:border-[#123532] file:bg-[#efe4d2] file:px-4 file:font-bold"
-            onChange={(event) =>
-              setNames(Array.from(event.target.files ?? []).map((file) => file.name))
-            }
-          />
-          {names.length > 0 && (
-            <ul className="list-disc ps-5">
-              {names.map((name) => (
-                <li key={name}>{name}</li>
+          <p className="mt-6 max-w-[40rem] text-sm leading-relaxed text-[var(--quiet)]">{t.notAdvice}</p>
+        </div>
+        <aside aria-label={t.fictional}>
+          <p className="kicker mb-3">{t.fictional}</p>
+          <div className="ledger">
+            <article className="row">
+              <p className="text-sm font-semibold text-[var(--brass)]">UK Student</p>
+              <div>
+                <h2 className="display text-2xl">{t.fatimaTitle}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--quiet)]">{t.fatimaBody}</p>
+                <p className="mt-2 text-sm">
+                  <a className="underline underline-offset-4" href="/samples/fatima-packet.txt">
+                    {t.downloadPacket}
+                  </a>
+                </p>
+              </div>
+            </article>
+            <article className="row">
+              <p className="text-sm font-semibold text-[var(--brass)]">Schengen</p>
+              <div>
+                <h2 className="display text-2xl">{t.hassanTitle}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--quiet)]">{t.hassanBody}</p>
+                <p className="mt-2 text-sm">
+                  <a className="underline underline-offset-4" href="/samples/hassan-packet.txt">
+                    {t.downloadPacket}
+                  </a>
+                </p>
+              </div>
+            </article>
+          </div>
+          <details className="mt-3 text-sm">
+            <summary className="min-h-11 cursor-pointer font-semibold">{t.downloadPdfs}</summary>
+            <ul className="mt-2 space-y-1" dir="ltr">
+              {[
+                "fatima-bank-statement.pdf",
+                "fatima-cnic.pdf",
+                "fatima-noc.pdf",
+                "fatima-refusal.pdf",
+                "hassan-bank-statement.pdf",
+                "hassan-itinerary.pdf",
+              ].map((file) => (
+                <li key={file}>
+                  <a className="underline underline-offset-4" href={`/samples/${file}`}>
+                    {file}
+                  </a>
+                </li>
               ))}
             </ul>
-          )}
-          <Button
-            type="submit"
-            className="h-auto min-h-12 whitespace-normal px-4 py-3 text-base"
-            disabled={busy || names.length === 0}
-          >
-            {t.uploadButton}
-          </Button>
-        </form>
-        <div aria-live="polite" className="mt-4">
-          {status && <p className="font-bold">{status}</p>}
+          </details>
+        </aside>
+      </section>
+
+      <section className="grid gap-10 border-b border-[var(--rule)] py-10 lg:grid-cols-[1fr_1fr]" aria-busy={busy}>
+        <div>
+          <h2 className="display text-4xl">{t.uploadTitle}</h2>
+          <p className="mt-3 max-w-xl leading-relaxed text-[var(--quiet)]">{t.uploadBody}</p>
+          <form className="mt-6" onSubmit={startUpload}>
+            <label className="block text-sm font-semibold" htmlFor="files">
+              {t.uploadHint}
+            </label>
+            <input
+              id="files"
+              name="files"
+              type="file"
+              multiple
+              accept="application/pdf,image/jpeg,image/png,image/webp,text/plain,.txt"
+              className="mt-2 block w-full text-base file:me-4 file:min-h-11 file:border file:border-[var(--ink)] file:bg-transparent file:px-3 file:font-semibold"
+              onChange={(event) => setNames(Array.from(event.target.files ?? []).map((file) => file.name))}
+            />
+            <p className="mt-2 min-h-6 text-sm text-[var(--quiet)]">
+              {names.length ? names.join(", ") : t.noFileChosen}
+            </p>
+            <button type="submit" className="btn-ink mt-3" disabled={busy || names.length === 0}>
+              {t.uploadButton}
+            </button>
+          </form>
           {error && (
-            <p role="alert" className="mt-2 border-2 border-[#9f1239] bg-[#fff1f2] p-3 font-bold text-[#9f1239]">
+            <p role="alert" className="alert mt-4">
               {error}
             </p>
           )}
+        </div>
+        <div aria-live="polite">
+          <p className="kicker">{t.recorderTitle}</p>
+          {!busy && steps.length === 0 && (
+            <p className="mt-3 text-sm leading-relaxed text-[var(--quiet)]">{t.recorderEmpty}</p>
+          )}
+          {status && <p className="mt-3 font-semibold">{status}</p>}
           {steps.length > 0 && (
-            <ol className="mt-3 flex flex-col gap-2">
+            <ol className="recorder mt-3">
               {steps.map((step, index) => (
-                <li key={`${step.tool}-${index}`} className="rounded-xl bg-[#efe6d6] px-3 py-2">
-                  <span className="font-mono text-sm">{step.tool}</span>
-                  <span className="mt-1 block">
+                <li key={`${step.tool}-${index}`} className="py-2">
+                  <span dir="ltr">{String(index + 1).padStart(2, "0")} {step.tool.replaceAll("_", "_\u200b")}</span>
+                  <span className="mt-1 block text-[var(--quiet)]">
                     {prefs.lang === "ur" ? step.titleUr : step.titleEn}
                   </span>
                 </li>
@@ -230,110 +247,71 @@ export function HomeView({
         </div>
       </section>
 
-      <section>
-        <h2 className="text-2xl font-bold">{t.howTitle}</h2>
-        <ol className="mt-3 flex flex-col gap-3">
+      <section className="border-b border-[var(--rule)] py-10">
+        <h2 className="display text-4xl">{t.howTitle}</h2>
+        <ol className="mt-6">
           {[t.step1, t.step2, t.step3].map((step, index) => (
-            <li key={step} className="flex gap-3 rounded-2xl bg-[#fffdf8] p-4">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#123532] font-bold text-[#fffaf3]">
-                {index + 1}
-              </span>
-              <p className="leading-relaxed">{step}</p>
+            <li key={step} className="grid gap-3 border-t border-[var(--rule)] py-5 sm:grid-cols-[4rem_1fr]">
+              <span className="display text-3xl text-[var(--green)]">{String(index + 1).padStart(2, "0")}</span>
+              <p className="max-w-2xl text-lg leading-relaxed">{step}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section>
-        <h2 className="text-2xl font-bold">{t.toolsTitle}</h2>
-        <ul className="mt-3 flex flex-col gap-2">
-          {[t.tool1, t.tool2, t.tool3, t.tool4].map((tool) => (
-            <li key={tool} className="rounded-2xl border border-[#cbbba4] bg-[#fffdf8] p-4 leading-relaxed">
-              {tool}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section aria-label={t.statusTitle}>
-        <h2 className="text-2xl font-bold">{t.statusTitle}</h2>
-        <ul className="mt-3 grid gap-2">
-          {[gemini, health.tts === "credentials" ? t.ttsOn : t.ttsOff, database, health.blob === "vercel" ? t.blobVercel : t.blobLocal].map(
-            (item) => (
-              <li key={item} className="rounded-xl bg-[#123532] px-4 py-3 font-bold text-[#fffaf3]">
-                {item}
-              </li>
-            ),
-          )}
-        </ul>
-        <p className="mt-2 text-sm">Model: {health.model}</p>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-bold">{t.recentTitle}</h2>
-        {recent.length === 0 ? (
-          <p className="mt-3 rounded-2xl border border-dashed border-[#cbbba4] p-4">{t.recentEmpty}</p>
-        ) : (
-          <ul className="mt-3 flex flex-col gap-2">
-            {recent.map((audit) => (
-              <li key={audit.id}>
-                <a
-                  className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-[#cbbba4] bg-[#fffdf8] px-4 py-3"
-                  href={`/audit/${audit.id}`}
-                >
-                  <span>
-                    <span className="block font-bold">{audit.applicantName}</span>
-                    <span className="text-sm">{audit.destination}</span>
-                  </span>
-                  <span className="font-bold" dir="ltr">
-                    {audit.score}/100 ·{" "}
-                    {
-                      {
-                        "not-ready": t.bandNotReady,
-                        "needs-work": t.bandNeedsWork,
-                        "nearly-ready": t.bandNearly,
-                        ready: t.bandReady,
-                      }[bandOf(audit.score)]
-                    }
-                  </span>
-                </a>
+      <section className="grid gap-10 border-b border-[var(--rule)] py-10 lg:grid-cols-2">
+        <div>
+          <h2 className="display text-4xl">{t.toolsTitle}</h2>
+          <ul className="mt-4">
+            {[t.tool1, t.tool2, t.tool3, t.tool4].map((tool) => (
+              <li key={tool} className="border-t border-[var(--rule)] py-3 leading-relaxed">
+                {tool}
               </li>
             ))}
           </ul>
+        </div>
+        <div>
+          <h2 className="display text-4xl">{t.statusTitle}</h2>
+          <dl className="mt-4">
+            {[
+              ["Gemini", gemini],
+              ["Voice", health.tts === "credentials" ? t.ttsOn : t.ttsOff],
+              ["Database", database],
+              ["Files", health.blob === "vercel" ? t.blobVercel : t.blobLocal],
+              ["Model", health.model],
+            ].map(([term, value]) => (
+              <div key={term} className="grid gap-1 border-t border-[var(--rule)] py-3 sm:grid-cols-[7rem_1fr]">
+                <dt className="text-sm font-semibold uppercase tracking-wide text-[var(--quiet)]">{term}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className="pt-10">
+        <div className="flex items-end justify-between gap-4">
+          <h2 className="display text-4xl">{t.recentTitle}</h2>
+          <a className="btn-line" href="/history">
+            {t.historyLink}
+          </a>
+        </div>
+        {recent.length === 0 ? (
+          <p className="mt-4 border-t border-[var(--ink)] py-6 text-[var(--quiet)]">{t.recentEmpty}</p>
+        ) : (
+          <div className="ledger mt-4">
+            {recent.map((audit) => (
+              <a key={audit.id} href={`/audit/${audit.id}`}>
+                <span className="text-sm font-semibold uppercase tracking-wide text-[var(--quiet)]">{audit.destination}</span>
+                <span className="display text-2xl">{audit.applicantName}</span>
+                <span className="font-semibold" dir="ltr">
+                  {audit.score} · {bands[bandOf(audit.score)]}
+                </span>
+              </a>
+            ))}
+          </div>
         )}
       </section>
-    </div>
-  );
-}
-
-function SampleLinks({
-  id,
-  packet,
-  pdfs,
-  files,
-}: {
-  id: string;
-  packet: string;
-  pdfs: string;
-  files: string[];
-}) {
-  return (
-    <div className="flex flex-col gap-1 text-base">
-      <a className="font-bold underline" href={`/samples/${id}-packet.txt`}>
-        {packet}
-      </a>
-      <details>
-        <summary className="cursor-pointer font-bold underline">{pdfs}</summary>
-        <ul className="mt-2 flex flex-col gap-1" dir="ltr">
-          {files.map((file) => (
-            <li key={file}>
-              <a className="underline" href={`/samples/${file}`}>
-                {file}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </details>
     </div>
   );
 }

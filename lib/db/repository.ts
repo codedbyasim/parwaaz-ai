@@ -29,8 +29,8 @@ type Row = {
 };
 
 type Driver =
-  | { kind: "postgres"; insert: (row: Row) => Promise<void>; get: (id: string) => Promise<Row | null>; list: () => Promise<Row[]> }
-  | { kind: "sqlite"; insert: (row: Row) => Promise<void>; get: (id: string) => Promise<Row | null>; list: () => Promise<Row[]> };
+  | { kind: "postgres"; insert: (row: Row) => Promise<void>; get: (id: string) => Promise<Row | null>; list: (limit: number) => Promise<Row[]> }
+  | { kind: "sqlite"; insert: (row: Row) => Promise<void>; get: (id: string) => Promise<Row | null>; list: (limit: number) => Promise<Row[]> };
 
 const globalStore = globalThis as unknown as { parwaazDriver?: Promise<Driver> };
 
@@ -55,7 +55,14 @@ async function postgresDriver(url: string): Promise<Driver> {
     prepare: false,
     ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : "require",
   });
-  await sql.unsafe(CREATE_SQL);
+  try {
+    const { migrate } = await import("drizzle-orm/postgres-js/migrator");
+    const folder = path.join(process.cwd(), "drizzle");
+    await migrate(drizzle(sql), { migrationsFolder: folder });
+  } catch (error) {
+    console.error("Drizzle migrate failed, applying the base table", error);
+    await sql.unsafe(CREATE_SQL);
+  }
   const db = drizzle(sql, { schema: { audits } });
   return {
     kind: "postgres",
@@ -69,8 +76,8 @@ async function postgresDriver(url: string): Promise<Driver> {
       const rows = await db.select().from(audits).where(eq(audits.id, id)).limit(1);
       return rows[0] ?? null;
     },
-    async list() {
-      return db.select().from(audits).orderBy(desc(audits.createdAt)).limit(8);
+    async list(limit: number) {
+      return db.select().from(audits).orderBy(desc(audits.createdAt)).limit(limit);
     },
   };
 }
@@ -94,8 +101,8 @@ async function sqliteDriver(): Promise<Driver> {
       const rows = await db.select().from(auditsSqlite).where(eq(auditsSqlite.id, id)).limit(1);
       return rows[0] ?? null;
     },
-    async list() {
-      return db.select().from(auditsSqlite).orderBy(desc(auditsSqlite.createdAt)).limit(8);
+    async list(limit: number) {
+      return db.select().from(auditsSqlite).orderBy(desc(auditsSqlite.createdAt)).limit(limit);
     },
   };
 }
@@ -148,8 +155,8 @@ export async function getAudit(id: string): Promise<AuditPayload | null> {
   return JSON.parse(row.payload) as AuditPayload;
 }
 
-export async function listAudits(): Promise<AuditSummary[]> {
-  const rows = await (await driver()).list();
+export async function listAudits(limit = 12): Promise<AuditSummary[]> {
+  const rows = await (await driver()).list(limit);
   return rows.map(toSummary);
 }
 

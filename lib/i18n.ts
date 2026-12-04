@@ -36,6 +36,13 @@ export interface Copy {
   ttsOff: string;
   recentTitle: string;
   recentEmpty: string;
+  historyLink: string;
+  recorderTitle: string;
+  recorderEmpty: string;
+  familyTitle: string;
+  noFileChosen: string;
+  liveGemini: string;
+  fallbackDemo: string;
   reading: string;
   agent: string;
   tools: string;
@@ -130,8 +137,15 @@ const en: Copy = {
   geminiOff: "Gemini key not set. Demo still runs.",
   ttsOn: "Cloud Text-to-Speech configured",
   ttsOff: "Urdu audio will use the browser voice",
-  recentTitle: "Recent audits on this server",
-  recentEmpty: "None yet. Try a sample file and it will be stored here.",
+  recentTitle: "Past readings",
+  recentEmpty: "No file has been read on this desk yet.",
+  historyLink: "Readings",
+  recorderTitle: "Recorder",
+  recorderEmpty: "Calls appear here while a file is being read.",
+  familyTitle: "For the family",
+  noFileChosen: "Choose a PDF or a photo first.",
+  liveGemini: "Live Gemini",
+  fallbackDemo: "Demo fallback",
   reading: "Reading the documents",
   agent: "Asking the agent to call the tools",
   tools: "Running the checks",
@@ -227,8 +241,15 @@ const ur: Copy = {
   geminiOff: "جیمنائی کی کنجی نہیں۔ ڈیمو پھر بھی چلتا ہے۔",
   ttsOn: "کلاؤڈ ٹیکسٹ ٹو اسپیچ تیار ہے",
   ttsOff: "اردو آواز براؤزر سے چلے گی",
-  recentTitle: "اس سرور کے حالیہ جائزے",
-  recentEmpty: "ابھی کوئی نہیں۔ نمونہ چلائیں، یہ یہیں محفوظ ہوگا۔",
+  recentTitle: "پہلے جائزے",
+  recentEmpty: "اس میز پر ابھی کوئی فائل نہیں پڑھی گئی۔",
+  historyLink: "جائزے",
+  recorderTitle: "ریکارڈر",
+  recorderEmpty: "فائل پڑھتے وقت کالیں یہاں آئیں گی۔",
+  familyTitle: "گھر والوں کے لیے",
+  noFileChosen: "پہلے پی ڈی ایف یا تصویر چنیں۔",
+  liveGemini: "لائیو جیمنائی",
+  fallbackDemo: "ڈیمو متبادل",
   reading: "دستاویزات پڑھی جا رہی ہیں",
   agent: "ایجنٹ سے ٹولز بلوائے جا رہے ہیں",
   tools: "جانچیں چل رہی ہیں",
