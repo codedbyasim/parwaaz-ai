@@ -65,9 +65,8 @@ export function GoodPhoto() {
       <rect width="220" height="120" rx="12" fill="#e7f6ef" />
       <rect x="70" y="18" width="80" height="52" rx="4" fill="#fff" stroke="#14221c" />
       <path d="M78 30 H142 M78 40 H130 M78 50 H138" stroke="#2c3b34" />
-      <circle cx="40" cy="78" r="10" fill="#fff6dc" stroke="#8a5a00" />
-      <path d="M40 70 V86 M32 78 H48" stroke="#8a5a00" />
-      <text x="56" y="82" fill="#14221c" fontSize="12">4 corners</text>
+      <circle cx="36" cy="86" r="10" fill="#fff6dc" stroke="#8a5a00" />
+      <path d="M36 78 V94 M28 86 H44" stroke="#8a5a00" />
     </svg>
   );
 }

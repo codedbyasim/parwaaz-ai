@@ -156,6 +156,7 @@ export interface Copy {
   tileInkar: string;
   tileTheek: string;
   homeLead: string;
+  homeStory: string;
   techDetails: string;
   backStep: string;
   cnicSample: string;
@@ -213,10 +214,10 @@ const en: Copy = {
   noFileChosen: "Choose a PDF or a photo first.",
   liveGemini: "Live Gemini",
   fallbackDemo: "Demo fallback",
-  reading: "Reading the documents",
-  agent: "Asking the agent to call the tools",
-  tools: "Running the checks",
-  saving: "Saving the audit",
+  reading: "Reading the pages",
+  agent: "Working out the sums",
+  tools: "Working out the sums",
+  saving: "Saving your result",
   failed: "The audit stopped.",
   langEn: "English",
   langUr: "اردو",
@@ -329,6 +330,7 @@ const en: Copy = {
   tileInkar: "Old refusal",
   tileTheek: "What to fix",
   homeLead: "Check the file before you pay the fee.",
+  homeStory: "At the kitchen table, a late deposit, a different name, or an old refusal is easy to miss.",
   techDetails: "Technical details",
   backStep: "Back",
   cnicSample: "Example: 35202-1234567-1",
@@ -385,10 +387,10 @@ const ur: Copy = {
   noFileChosen: "پہلے پی ڈی ایف یا تصویر چنیں۔",
   liveGemini: "لائیو جیمنائی",
   fallbackDemo: "ڈیمو متبادل",
-  reading: "دستاویزات پڑھی جا رہی ہیں",
-  agent: "ایجنٹ سے ٹولز بلوائے جا رہے ہیں",
-  tools: "جانچیں چل رہی ہیں",
-  saving: "جائزہ محفوظ ہو رہا ہے",
+  reading: "صفحات پڑھے جا رہے ہیں",
+  agent: "فائل کا جائزہ لیا جا رہا ہے",
+  tools: "حساب لگایا جا رہا ہے",
+  saving: "نتیجہ محفوظ ہو رہا ہے",
   failed: "جائزہ رک گیا۔",
   langEn: "English",
   langUr: "اردو",
@@ -501,6 +503,7 @@ const ur: Copy = {
   tileInkar: "پرانا انکار",
   tileTheek: "ٹھیک کریں",
   homeLead: "فیس سے پہلے فائل چیک کریں۔",
+  homeStory: "میز پر دیر سے آئی رقم، الگ نام، یا پرانا انکار نظر سے چھوٹ جاتا ہے۔",
   techDetails: "تکنیکی تفصیل",
   backStep: "واپس",
   cnicSample: "مثال: 35202-1234567-1",

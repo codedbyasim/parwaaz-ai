@@ -232,6 +232,13 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
               <li key={label} className="tile">{label}</li>
             ))}
           </ul>
+          <section className="card grid items-center gap-4 md:grid-cols-[auto_1fr]">
+            <div className="flex justify-center gap-3" aria-hidden="true">
+              <WomanMark />
+              <ParentMark />
+            </div>
+            <p className="text-lg font-bold leading-snug">{t.homeStory}</p>
+          </section>
           {recent.length > 0 && (
             <section>
               <h2 className="text-xl font-bold">{t.recentTitle}</h2>
@@ -312,8 +319,11 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
               const state = stageIndex < 0 ? "wait" : index < stageIndex ? "done" : index === stageIndex ? "current" : "wait";
               const word = state === "done" ? t.stepDone : state === "current" ? t.stepNow : t.stepWait;
               return (
-                <li key={stage} data-state={state} className="card flex min-h-12 items-center justify-between">
-                  <span>{stageLabel[stage]}</span>
+                <li key={stage} data-state={state} className="card flex min-h-12 items-center justify-between gap-3">
+                  <span>
+                    {stageLabel[stage]}
+                    {prefs.lang === "ur" && stage === "agent" && <span className="roman block" dir="ltr">Hisab lagaya ja raha hai</span>}
+                  </span>
                   <span>{word}</span>
                 </li>
               );
