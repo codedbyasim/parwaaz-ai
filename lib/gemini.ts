@@ -32,15 +32,41 @@ const TITLES: Record<string, { en: string; ur: string }> = {
   submit_report: { en: "Write the briefing and cover letter", ur: "بریفنگ اور کور لیٹر" },
 };
 
-export function geminiMode(): "api-key" | "vertex" | null {
-  if (process.env.GEMINI_API_KEY) return "api-key";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
+
+export type GeminiMode = "api-key" | "vertex-express" | "vertex";
+
+/** Vertex express mode is selected only by the literal true, matching @google/genai. */
+export function vertexExpressEnabled(): boolean {
+  return (process.env.GOOGLE_GENAI_USE_VERTEXAI ?? "").trim().toLowerCase() === "true";
+}
+
+export function geminiModel(): string {
+  const configured = process.env.GEMINI_MODEL?.trim();
+  return configured || DEFAULT_GEMINI_MODEL;
+}
+
+export function geminiMode(): GeminiMode | null {
+  if (process.env.GEMINI_API_KEY) {
+    return vertexExpressEnabled() ? "vertex-express" : "api-key";
+  }
   if (process.env.GOOGLE_CLOUD_PROJECT) return "vertex";
   return null;
 }
 
 export function getClient(): GoogleGenAI | null {
-  if (process.env.GEMINI_API_KEY) {
-    return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (apiKey && vertexExpressEnabled()) {
+    // Express-mode keys are rejected by generativelanguage.googleapis.com.
+    // v1 on aiplatform.googleapis.com is the endpoint that accepts them.
+    return new GoogleGenAI({
+      vertexai: true,
+      apiKey,
+      apiVersion: "v1",
+    });
+  }
+  if (apiKey) {
+    return new GoogleGenAI({ apiKey });
   }
   if (process.env.GOOGLE_CLOUD_PROJECT) {
     return new GoogleGenAI({
@@ -204,7 +230,7 @@ export async function runGeminiAudit(args: {
         : ["submit_report"];
 
     const response = await client.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+      model: geminiModel(),
       contents,
       config: {
         systemInstruction: SYSTEM,

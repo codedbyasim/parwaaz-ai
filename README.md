@@ -22,7 +22,7 @@ Families often find this out after the fee is paid. The person who understands t
 Parwaaz rebuilds that pre-check around an agent.
 
 1. You upload PDFs or photos, or you open a fictional sample packet.
-2. Gemini 2.5 Flash reads the pages and calls tools.
+2. Gemini reads the pages and calls tools. The default model is `gemini-3.5-flash`.
 3. The tools are ordinary TypeScript. The model cannot change their sums.
 4. You get a score, the fixes, a draft letter, and Urdu audio.
 
@@ -39,7 +39,7 @@ Figures follow published rules and are labelled as such. UK Student maintenance 
 
 ```mermaid
 flowchart TD
-  upload["Upload PDF, photo, or sample packet"] --> read["Gemini 2.5 Flash reads the pages"]
+  upload["Upload PDF, photo, or sample packet"] --> read["Gemini reads the pages"]
   read --> extract["Tool: submit_extracted_file"]
   extract --> park["Tool: detect_money_parking"]
   extract --> names["Tool: check_cross_document_consistency"]
@@ -75,12 +75,14 @@ Google Cloud is the model and the voice. Both are optional at runtime so the dem
 
 | Service | Env | Role |
 | --- | --- | --- |
-| Gemini API | `GEMINI_API_KEY` | Multimodal reading and tool calling. Default model `gemini-2.5-flash`. |
-| Vertex AI | `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` | Same agent, using Application Default Credentials when no API key is set. |
-| Cloud Text-to-Speech | `GOOGLE_CLOUD_TTS_CREDENTIALS` or `GOOGLE_APPLICATION_CREDENTIALS` or `TTS_USE_ADC=1` | Urdu voice `ur-IN-Wavenet-A`, MP3. |
+| Vertex AI express mode | `GOOGLE_GENAI_USE_VERTEXAI=true` and `GEMINI_API_KEY` | Same agent, via `@google/genai` with `{ vertexai: true, apiKey }` against `https://aiplatform.googleapis.com/v1/publishers/google/models/{model}:generateContent` and header `x-goog-api-key`. An express-mode key does not work on `generativelanguage.googleapis.com`. `gemini-2.5-flash` returns 404 on that Vertex endpoint; `gemini-3.5-flash` returns 200. |
+| Gemini API | `GEMINI_API_KEY` with the flag unset | AI Studio / `generativelanguage.googleapis.com`. |
+| Vertex AI project | `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` | Same agent, using Application Default Credentials when no API key is set. |
+| Model | `GEMINI_MODEL` | Default `gemini-3.5-flash`. Tool calling and inline PDF or image parts use this model. |
+| Cloud Text-to-Speech | `GOOGLE_CLOUD_TTS_CREDENTIALS` or `GOOGLE_APPLICATION_CREDENTIALS` or `TTS_USE_ADC=1`, or the same `GEMINI_API_KEY` | Urdu voice `ur-IN-Wavenet-A`, MP3. A key Cloud TTS refuses falls through to the browser. |
 | Cloud Run | `Dockerfile` | Container build. Listens on `0.0.0.0:$PORT` (8080). |
 
-If Cloud TTS is not configured, the play button falls back to the browser `speechSynthesis` API with `ur-PK`, and the Urdu text stays on screen either way. If Gemini is not configured, **Try Fatima's file** and **Try Hassan's file** still run the four tools on the bundled extraction and label the result as a demo.
+If Cloud TTS is not configured, or the API key is not allowed to call it, the play button uses the browser `speechSynthesis` API with `ur-PK`. The Urdu text stays on screen either way. If Gemini is not configured, **Try Fatima's file** and **Try Hassan's file** still run the four tools on the bundled extraction and label the result as a demo.
 
 ## Accessibility
 
@@ -97,9 +99,9 @@ If Cloud TTS is not configured, the play button falls back to the browser `speec
 - Next.js 15 App Router, TypeScript, Tailwind CSS 4, shadcn/ui kept for primitives
 - `@google/genai` tool calling
 - `@google-cloud/text-to-speech`
-- Drizzle ORM. `DATABASE_URL` uses Postgres (Neon or Supabase, pooled). With no URL, dev uses SQLite via libSQL under `./data` or `/tmp`.
-- Uploads go to Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, otherwise to local disk. Blob objects are private.
-- The `audits` table is created on first use.
+- Drizzle ORM. `DATABASE_URL` uses Postgres (Neon or Supabase, pooled). The Drizzle migration in `drizzle/` is applied on first use. With no URL, dev uses SQLite via libSQL under `./data` or `/tmp`.
+- Uploads are read into memory and capped at 4 MB each. They go to Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set. When `DATABASE_URL` is set and Blob is not, nothing is written to local disk. Local disk is only the dev fallback.
+- The audit route runs on the Node.js runtime with `maxDuration` of 60 seconds.
 
 ## Run it locally
 
@@ -126,16 +128,17 @@ See `.env.example`.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | For live reading | Gemini API key. |
-| `GOOGLE_CLOUD_PROJECT` | Alternative to the key | Vertex AI project. |
-| `GOOGLE_CLOUD_LOCATION` | No | Vertex region. Default `us-central1`. |
-| `GEMINI_MODEL` | No | Default `gemini-2.5-flash`. |
-| `GOOGLE_CLOUD_TTS_CREDENTIALS` | For Cloud TTS | Service-account JSON on one line. Best on Vercel. |
+| `GOOGLE_GENAI_USE_VERTEXAI` | For an express-mode key | Set to `true` so Gemini calls use Vertex express mode. Leave unset for the Gemini API. |
+| `GEMINI_API_KEY` | For live reading | Express-mode key, or a Gemini API key when the flag is unset. |
+| `GOOGLE_CLOUD_PROJECT` | Alternative to the key | Vertex AI project. Used only when `GEMINI_API_KEY` is empty. |
+| `GOOGLE_CLOUD_LOCATION` | No | Vertex region for the project path. Default `us-central1`. Not used by express mode. |
+| `GEMINI_MODEL` | No | Default `gemini-3.5-flash`. |
+| `GOOGLE_CLOUD_TTS_CREDENTIALS` | For Cloud TTS | Service-account JSON on one line. Best on Vercel when you have one. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Alternative | Path to that JSON file. |
 | `TTS_USE_ADC` | On Cloud Run | Set to `1` so TTS uses the runtime service account. |
 | `DATABASE_URL` | For durable deploys | Pooled Postgres URL. Empty locally means SQLite. |
-| `BLOB_READ_WRITE_TOKEN` | No | Vercel Blob. Empty means local disk. |
-| `DATA_DIR` | No | Override the SQLite and upload directory. |
+| `BLOB_READ_WRITE_TOKEN` | No | Vercel Blob. Empty with `DATABASE_URL` means in-memory uploads. |
+| `DATA_DIR` | No | Override the SQLite and upload directory in local dev. |
 
 Never commit `.env.local` or a credentials file. `.env.example` is the only env file in git.
 
@@ -154,12 +157,24 @@ The status row on the home page shows which of Gemini, TTS, the database, and bl
 
 ### Vercel
 
-1. Import the Git repository. Framework preset: Next.js. Build command: `npm run build`.
-2. Add `GEMINI_API_KEY`.
-3. Add a Neon Postgres database from the Vercel Marketplace and set `DATABASE_URL` to the **pooled** connection string.
-4. Optional: create a Blob store and set `BLOB_READ_WRITE_TOKEN`.
-5. For Urdu audio, paste the Cloud TTS service account into `GOOGLE_CLOUD_TTS_CREDENTIALS` as a single line.
-6. Deploy. The `audits` table is created on the first request. Request bodies are limited to about 4.5 MB, so the app caps each file at 4 MB.
+1. Import the Git repository. Framework preset: Next.js. Build command: `npm run build`. The audit route is Node.js with a 60 second `maxDuration`.
+2. For a Vertex express-mode key, set `GOOGLE_GENAI_USE_VERTEXAI` to `true` and `GEMINI_API_KEY` to that key. Leave `GEMINI_MODEL` unset, or set `gemini-3.5-flash`. Do not point this key at the Gemini API.
+3. For an AI Studio key instead, set only `GEMINI_API_KEY`. For project-based Vertex on Cloud Run, set `GOOGLE_CLOUD_PROJECT` and leave the API key empty.
+4. Add a Neon Postgres database and set `DATABASE_URL` to the **pooled** connection string. The `audits` table is migrated on the first request. With `DATABASE_URL` set, the app does not write SQLite or uploads to the local disk.
+5. Optional: create a Blob store and set `BLOB_READ_WRITE_TOKEN`. Without it, upload bytes stay in memory for that request (4 MB each).
+6. Urdu audio tries Cloud TTS when a service account is set. Otherwise it tries `GEMINI_API_KEY` against Text-to-Speech, and the browser voice plays if that key is refused.
+7. Deploy. Request bodies are limited to about 4.5 MB, so the app caps each file at 4 MB.
+
+Vercel environment for the express-mode key:
+
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_GENAI_USE_VERTEXAI` | `true` |
+| `GEMINI_API_KEY` | the express-mode key |
+| `GEMINI_MODEL` | `gemini-3.5-flash` (optional; this is the default) |
+| `DATABASE_URL` | Neon pooled connection string |
+| `BLOB_READ_WRITE_TOKEN` | optional |
+| `GOOGLE_CLOUD_TTS_CREDENTIALS` | optional; the API key is tried when this is empty |
 
 `output: "standalone"` is set for Cloud Run. Vercel runs `next build` from the same config.
 

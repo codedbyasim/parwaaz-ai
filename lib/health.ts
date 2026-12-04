@@ -1,7 +1,7 @@
 import type { HealthStatus } from "@/lib/domain";
 import { pingDatabase } from "@/lib/db/repository";
-import { geminiMode } from "@/lib/gemini";
-import { ttsConfigured } from "@/lib/tts";
+import { geminiMode, geminiModel } from "@/lib/gemini";
+import { ttsMode } from "@/lib/tts";
 
 export async function getHealth(): Promise<HealthStatus> {
   let database: HealthStatus["database"] = "unavailable";
@@ -12,9 +12,13 @@ export async function getHealth(): Promise<HealthStatus> {
   }
   return {
     gemini: geminiMode() ?? "missing",
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-    tts: ttsConfigured() ? "credentials" : "missing",
+    model: geminiModel(),
+    tts: ttsMode() ?? "missing",
     database,
-    blob: process.env.BLOB_READ_WRITE_TOKEN ? "vercel" : "local",
+    blob: process.env.BLOB_READ_WRITE_TOKEN
+      ? "vercel"
+      : process.env.DATABASE_URL
+        ? "memory"
+        : "local",
   };
 }

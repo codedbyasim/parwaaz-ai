@@ -2,6 +2,7 @@ import Link from "next/link";
 import { listAudits } from "@/lib/db/repository";
 import { bandOf } from "@/lib/domain";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const bands = {

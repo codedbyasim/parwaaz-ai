@@ -115,7 +115,7 @@ export interface StoredDocument {
   mime: string;
   sha256: string;
   bytes: number;
-  storage: "vercel" | "local" | "fixture";
+  storage: "vercel" | "local" | "memory" | "fixture";
 }
 
 export type ScoreBand = "not-ready" | "needs-work" | "nearly-ready" | "ready";
@@ -206,11 +206,11 @@ export interface AuditSummary {
 }
 
 export interface HealthStatus {
-  gemini: "api-key" | "vertex" | "missing";
+  gemini: "api-key" | "vertex-express" | "vertex" | "missing";
   model: string;
-  tts: "credentials" | "missing";
+  tts: "credentials" | "api-key" | "missing";
   database: "postgres" | "sqlite" | "unavailable";
-  blob: "vercel" | "local";
+  blob: "vercel" | "memory" | "local";
 }
 
 export const WEIGHT: Record<Severity, number> = {

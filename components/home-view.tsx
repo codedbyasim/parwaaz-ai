@@ -119,7 +119,17 @@ export function HomeView({
   }
 
   const gemini =
-    health.gemini === "api-key" ? t.geminiOn : health.gemini === "vertex" ? t.geminiVertex : t.geminiOff;
+    health.gemini === "api-key"
+      ? t.geminiOn
+      : health.gemini === "vertex-express"
+        ? t.geminiExpress
+        : health.gemini === "vertex"
+          ? t.geminiVertex
+          : t.geminiOff;
+  const voice =
+    health.tts === "credentials" ? t.ttsOn : health.tts === "api-key" ? t.ttsKey : t.ttsOff;
+  const files =
+    health.blob === "vercel" ? t.blobVercel : health.blob === "memory" ? t.blobMemory : t.blobLocal;
   const database =
     health.database === "postgres" ? t.dbPostgres : health.database === "sqlite" ? t.dbSqlite : t.dbDown;
   const bands = {
@@ -275,9 +285,9 @@ export function HomeView({
           <dl className="mt-4">
             {[
               ["Gemini", gemini],
-              ["Voice", health.tts === "credentials" ? t.ttsOn : t.ttsOff],
+              ["Voice", voice],
               ["Database", database],
-              ["Files", health.blob === "vercel" ? t.blobVercel : t.blobLocal],
+              ["Files", files],
               ["Model", health.model],
             ].map(([term, value]) => (
               <div key={term} className="grid gap-1 border-t border-[var(--rule)] py-3 sm:grid-cols-[7rem_1fr]">

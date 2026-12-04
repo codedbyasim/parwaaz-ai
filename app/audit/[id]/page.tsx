@@ -1,6 +1,7 @@
 import { AuditView, MissingAudit } from "@/components/audit-view";
 import { getAudit } from "@/lib/db/repository";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {

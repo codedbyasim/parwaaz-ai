@@ -30,9 +30,11 @@ export interface Copy {
   tool4: string;
   statusTitle: string;
   geminiOn: string;
+  geminiExpress: string;
   geminiVertex: string;
   geminiOff: string;
   ttsOn: string;
+  ttsKey: string;
   ttsOff: string;
   recentTitle: string;
   recentEmpty: string;
@@ -90,6 +92,7 @@ export interface Copy {
   dbSqlite: string;
   dbDown: string;
   blobVercel: string;
+  blobMemory: string;
   blobLocal: string;
   audioCloud: string;
   audioBrowser: string;
@@ -133,9 +136,11 @@ const en: Copy = {
   tool4: "map_refusal_clauses — an old refusal mapped onto the paragraph that has to be answered.",
   statusTitle: "What this server can reach",
   geminiOn: "Gemini API connected",
+  geminiExpress: "Vertex AI express mode connected",
   geminiVertex: "Vertex AI connected",
   geminiOff: "Gemini key not set. Demo still runs.",
   ttsOn: "Cloud Text-to-Speech configured",
+  ttsKey: "Cloud Text-to-Speech will try the API key, then the browser voice",
   ttsOff: "Urdu audio will use the browser voice",
   recentTitle: "Past readings",
   recentEmpty: "No file has been read on this desk yet.",
@@ -195,9 +200,10 @@ const en: Copy = {
   dbSqlite: "SQLite on this machine",
   dbDown: "Database unavailable",
   blobVercel: "Vercel Blob",
+  blobMemory: "Held in memory for this reading",
   blobLocal: "Files stored locally",
   audioCloud: "Voice: Google Cloud Text-to-Speech, ur-IN-Wavenet-A",
-  audioBrowser: "Voice: this browser's Urdu speech, because Cloud TTS is not configured",
+  audioBrowser: "Voice: this browser's Urdu speech. Cloud Text-to-Speech did not return audio.",
   noUrduVoice: "This browser has no Urdu voice. The briefing is on screen.",
 };
 
@@ -237,9 +243,11 @@ const ur: Copy = {
   tool4: "map_refusal_clauses — پرانا انکار اس پیراگراف سے جو جواب مانگتا ہے۔",
   statusTitle: "یہ سرور کس سے جڑا ہے",
   geminiOn: "جیمنائی اے پی آئی جڑی ہے",
+  geminiExpress: "ورٹیکس ایکسپریس موڈ جڑا ہے",
   geminiVertex: "ورٹیکس اے آئی جڑی ہے",
   geminiOff: "جیمنائی کی کنجی نہیں۔ ڈیمو پھر بھی چلتا ہے۔",
   ttsOn: "کلاؤڈ ٹیکسٹ ٹو اسپیچ تیار ہے",
+  ttsKey: "کلاؤڈ آواز کنجی سے کوشش کرے گی، ورنہ براؤزر بولے گا",
   ttsOff: "اردو آواز براؤزر سے چلے گی",
   recentTitle: "پہلے جائزے",
   recentEmpty: "اس میز پر ابھی کوئی فائل نہیں پڑھی گئی۔",
@@ -299,9 +307,10 @@ const ur: Copy = {
   dbSqlite: "اس مشین پر ایس کیو لائٹ",
   dbDown: "ڈیٹابیس دستیاب نہیں",
   blobVercel: "ورسل بلب",
+  blobMemory: "اس جائزے کے لیے میموری میں",
   blobLocal: "فائلیں مقامی ڈسک پر",
   audioCloud: "آواز: گوگل کلاؤڈ ٹیکسٹ ٹو اسپیچ، ur-IN-Wavenet-A",
-  audioBrowser: "آواز: اس براؤزر کی اردو اسپیچ، کیونکہ کلاؤڈ ٹی ٹی ایس نہیں لگا",
+  audioBrowser: "آواز: اس براؤزر کی اردو اسپیچ۔ کلاؤڈ نے آواز نہیں دی۔",
   noUrduVoice: "اس براؤزر میں اردو آواز نہیں۔ بریفنگ اسکرین پر لکھی ہے۔",
 };
 
