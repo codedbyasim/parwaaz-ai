@@ -55,6 +55,7 @@ export const visaFileSchema = z
     tuitionPaidGbp: optionalNumber,
     accommodation: z.enum(["hotel", "host", "none"]).optional(),
     insuranceInFile: boolish.optional(),
+    statesNoPreviousRefusal: boolish.optional(),
     fx: z
       .object({
         pkrPerGbp: z.coerce.number(),
@@ -118,6 +119,7 @@ export const visaFileSchema = z
     tuitionPaidGbp: value.tuitionPaidGbp,
     accommodation: value.accommodation,
     insuranceInFile: value.insuranceInFile ?? false,
+    statesNoPreviousRefusal: value.statesNoPreviousRefusal ?? false,
     fx: {
       pkrPerGbp: value.fx?.pkrPerGbp ?? 372,
       pkrPerEur: value.fx?.pkrPerEur ?? 310,
@@ -130,3 +132,73 @@ export const visaFileSchema = z
     noc: value.noc,
     refusal: value.refusal,
   }));
+
+const SOURCE_VALUES = ["application", "bank_statement", "cnic", "noc", "tax", "refusal", "itinerary"] as const;
+
+export function canonicalSource(value: unknown): (typeof SOURCE_VALUES)[number] | null {
+  const text = String(value ?? "")
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return null;
+  if (SOURCE_VALUES.includes(text.replace(/ /g, "_") as (typeof SOURCE_VALUES)[number])) {
+    return text.replace(/ /g, "_") as (typeof SOURCE_VALUES)[number];
+  }
+  if (/cnic|identity card|national id|nicop/.test(text)) return "cnic";
+  if (/bank|statement of account|account statement/.test(text)) return "bank_statement";
+  if (/\bnoc\b|no objection|employer letter/.test(text)) return "noc";
+  if (/refus/.test(text)) return "refusal";
+  if (/itinerary|travel plan|visit plan/.test(text)) return "itinerary";
+  if (/tax|ntn/.test(text)) return "tax";
+  if (/application|visa form/.test(text)) return "application";
+  return null;
+}
+
+export function normalizeReaderPayload(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = { ...(value as Record<string, unknown>) };
+  if (Array.isArray(record.identities)) {
+    record.identities = record.identities.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const row = { ...(item as Record<string, unknown>) };
+      const source = canonicalSource(row.source);
+      if (!source) return [];
+      row.source = source;
+      return [row];
+    });
+  }
+  if (record.bank && typeof record.bank === "object" && !Array.isArray(record.bank)) {
+    const bank = { ...(record.bank as Record<string, unknown>) };
+    if (Array.isArray(bank.transactions)) {
+      bank.transactions = bank.transactions.map((item) => {
+        if (!item || typeof item !== "object") return item;
+        const row = { ...(item as Record<string, unknown>) };
+        const direction = String(row.direction ?? "").toLowerCase();
+        if (direction.startsWith("cr") || direction === "in") row.direction = "credit";
+        if (direction.startsWith("dr") || direction === "out" || direction === "withdrawal") row.direction = "debit";
+        return row;
+      });
+    }
+    record.bank = bank;
+  }
+  if (record.refusal && typeof record.refusal === "object" && !Array.isArray(record.refusal)) {
+    const refusal = { ...(record.refusal as Record<string, unknown>) };
+    refusal.authority = refusal.authority || "UK Visas and Immigration";
+    refusal.route = refusal.route || "Visitor";
+    refusal.excerpt = refusal.excerpt ?? "";
+    if (!Array.isArray(refusal.quotedClauses)) refusal.quotedClauses = [];
+    record.refusal = refusal;
+  }
+  return record;
+}
+
+export function parseReaderJson(raw: string | undefined): VisaFile | null {
+  if (!raw) return null;
+  try {
+    const result = visaFileSchema.safeParse(normalizeReaderPayload(JSON.parse(raw) as unknown));
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}

@@ -662,7 +662,27 @@ export function mapRefusalClauses(file: VisaFile): ToolOutput<{ matched: string[
 
   const haystack = `${file.refusal.quotedClauses.join(" ")} ${file.refusal.excerpt} ${file.refusal.route}`;
   const matched = CLAUSES.filter((clause) => clause.test.test(haystack));
-  const findings: Finding[] = matched.map((clause) => ({
+  const findings: Finding[] = [];
+  const deniesHistory =
+    file.statesNoPreviousRefusal === true ||
+    /no (prior|previous|earlier) (visa )?refusals?|never been refused|have not been refused|no refusal history/i.test(
+      `${file.purpose} ${file.destinationDetail}`,
+    );
+  if (deniesHistory) {
+    findings.push({
+      id: "refusal-contradicted",
+      tool,
+      severity: "critical",
+      titleEn: "The visit plan denies a refusal that is in the file",
+      titleUr: "سفر کے منصوبے میں انکار چھپا ہوا ہے",
+      detailEn: `The visit plan says there were no prior refusals. ${file.refusal.authority} refused a ${file.refusal.route} application on ${formatLong(file.refusal.date)}. Those two cannot both be true.`,
+      detailUr: `سفر کے منصوبے میں لکھا ہے کہ پہلے انکار نہیں ہوا۔ ${formatLong(file.refusal.date)} کو ${file.refusal.authority} نے درخواست مسترد کی تھی۔ دونوں باتیں ایک ساتھ درست نہیں۔`,
+      fixEn: "Tell the truth about the refusal in the form and the visit plan, and attach the refusal letter.",
+      fixUr: "فارم اور سفر کے منصوبے میں انکار سچ لکھیں، اور انکار کا خط ساتھ لگائیں۔",
+      evidence: file.refusal.date,
+    });
+  }
+  findings.push(...matched.map((clause) => ({
     id: clause.id,
     tool,
     severity: clause.severity,
@@ -673,7 +693,7 @@ export function mapRefusalClauses(file: VisaFile): ToolOutput<{ matched: string[
     fixEn: clause.fixEn,
     fixUr: clause.fixUr,
     evidence: file.refusal?.quotedClauses.join("; "),
-  }));
+  })));
 
   if (!findings.length) {
     findings.push({

@@ -54,6 +54,7 @@ export interface VisaFile {
   tuitionPaidGbp?: number;
   accommodation?: "hotel" | "host" | "none";
   insuranceInFile: boolean;
+  statesNoPreviousRefusal?: boolean;
   fx: {
     pkrPerGbp: number;
     pkrPerEur: number;
