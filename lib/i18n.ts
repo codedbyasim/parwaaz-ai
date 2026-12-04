@@ -110,6 +110,11 @@ export interface Copy {
   behindTitle: string;
   estimateTitle: string;
   usageTitle: string;
+  usageAgent: string;
+  usageModel: string;
+  usageCalls: string;
+  usageTokens: string;
+  usageTime: string;
   usageBody: string;
   usageEmpty: string;
   cancelCheck: string;
@@ -284,6 +289,11 @@ const en: Copy = {
   behindTitle: "Behind the scenes",
   estimateTitle: "Time and money, as an estimate",
   usageTitle: "Google Cloud usage",
+  usageAgent: "Step",
+  usageModel: "Model",
+  usageCalls: "Calls",
+  usageTokens: "Tokens",
+  usageTime: "Time",
   usageBody: "Token totals for Vertex AI calls on this server. No names and no documents.",
   usageEmpty: "No model call has been recorded yet.",
   cancelCheck: "Stop this check",
@@ -317,7 +327,7 @@ const en: Copy = {
   lockBadge: "Your papers are not saved",
   help: "Help",
   faq1q: "Are my papers kept?",
-  faq1a: "No. The photo stays in memory for this check, then it is gone. A CNIC looks like 35202-1234567-1 and we hide the middle.",
+  faq1a: "No. The photo stays in memory for this check, then it is gone. We hide the middle of the identity number.",
   faq2q: "What should I photograph?",
   faq2a: "Bank pages, CNIC, NOC, and any old refusal. One clear photo each.",
   faq3q: "Is this the embassy's decision?",
@@ -333,7 +343,7 @@ const en: Copy = {
   homeStory: "At the kitchen table, a late deposit, a different name, or an old refusal is easy to miss.",
   techDetails: "Technical details",
   backStep: "Back",
-  cnicSample: "Example: 35202-1234567-1",
+  cnicSample: "35202-1234567-1",
 };
 
 const ur: Copy = {
@@ -457,6 +467,11 @@ const ur: Copy = {
   behindTitle: "پردے کے پیچھے",
   estimateTitle: "وقت اور رقم، اندازہ",
   usageTitle: "گوگل کلاؤڈ کا استعمال",
+  usageAgent: "قدم",
+  usageModel: "ماڈل",
+  usageCalls: "کالز",
+  usageTokens: "ٹوکن",
+  usageTime: "وقت",
   usageBody: "اس سرور پر ورٹیکس کالوں کے ٹوکن۔ نام اور دستاویز نہیں۔",
   usageEmpty: "ابھی کوئی ماڈل کال درج نہیں۔",
   cancelCheck: "یہ چیک روکیں",
@@ -490,7 +505,7 @@ const ur: Copy = {
   lockBadge: "آپ کے کاغذ محفوظ نہیں ہوتے",
   help: "مدد",
   faq1q: "کیا میرے کاغذ رکھے جاتے ہیں؟",
-  faq1a: "نہیں۔ تصویر صرف اس چیک کے لیے رہتی ہے، پھر ختم۔ شناختی کارڈ 35202-1234567-1 جیسا ہوتا ہے، بیچ ہم چھپا دیتے ہیں۔",
+  faq1a: "نہیں۔ تصویر صرف اس چیک کے لیے رہتی ہے، پھر ختم۔ شناختی نمبر کا بیچ ہم چھپا دیتے ہیں۔",
   faq2q: "کس چیز کی تصویر لوں؟",
   faq2a: "بینک کے صفحات، شناختی کارڈ، این او سی، اور پرانا انکار۔ ہر ایک کی صاف تصویر۔",
   faq3q: "کیا یہ سفارت خانے کا فیصلہ ہے؟",
@@ -506,7 +521,7 @@ const ur: Copy = {
   homeStory: "میز پر دیر سے آئی رقم، الگ نام، یا پرانا انکار نظر سے چھوٹ جاتا ہے۔",
   techDetails: "تکنیکی تفصیل",
   backStep: "واپس",
-  cnicSample: "مثال: 35202-1234567-1",
+  cnicSample: "35202-1234567-1",
 };
 
 export const copy = { en, ur };

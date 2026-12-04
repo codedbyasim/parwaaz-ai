@@ -5,7 +5,7 @@ import {
   type GenerateContentResponse,
   type Part,
 } from "@google/genai";
-import type { Finding, GroundingInfo, ModelCall, TraceStep, VisaFile } from "@/lib/domain";
+import { destinationName, type Finding, type GroundingInfo, type ModelCall, type TraceStep, type VisaFile } from "@/lib/domain";
 import { getClient, geminiModel, safeError } from "@/lib/gemini";
 import { requirementsFor } from "@/lib/requirements";
 import { visaFileSchema } from "@/lib/schema";
@@ -302,9 +302,11 @@ export async function runLiveAudit(args: {
       tool: "submit_plan",
       ok: plan.call.ok,
       started: Date.now() - plan.call.latencyMs,
-      summaryEn: plan.call.ok
-        ? `Route noted: ${String(planCall?.args?.destination ?? "unknown")}. Every check still runs.`
-        : `Planner did not finish (${plan.call.note}). The other agents still run.`,
+      summaryEn: args.fileHint
+        ? `Route: ${destinationName(args.fileHint.destination, "en")}. Every check still runs.`
+        : plan.call.ok
+          ? "The route will be read from the papers. Every check still runs."
+          : `The plan did not finish (${plan.call.note}). The other checks still run.`,
       summaryUr: plan.call.ok ? "راستہ نوٹ ہو گیا۔ ساری جانچیں پھر بھی چلیں گی۔" : "منصوبہ مکمل نہیں ہوا۔ باقی ایجنٹ چلیں گے۔",
       invokedBy: "gemini",
       detail: plan.call.ok ? { destination: planCall?.args?.destination } : { note: plan.call.note },

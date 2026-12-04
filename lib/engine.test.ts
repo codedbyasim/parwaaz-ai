@@ -113,6 +113,20 @@ test("plain-text packet parses without a PDF", () => {
   assert.equal(parsed.accommodation, "hotel");
 });
 
+test("a UK visit compares the trip, not student tuition", () => {
+  const file = {
+    ...fatimaFile(),
+    destination: "uk-visitor" as const,
+    durationDays: 12,
+    tuitionTotalGbp: undefined,
+    tuitionPaidGbp: undefined,
+    studyLocation: undefined,
+  };
+  const tools = runTools(file, AS_OF);
+  assert.equal(tools.findings.some((item) => item.id === "tuition-unknown"), false);
+  assert.match(tools.funds.data?.ruleEn ?? "", /No tuition/);
+});
+
 test("gemini extraction schema coerces numbers", () => {
   const parsed = visaFileSchema.parse({
     applicantName: "Sample Person",

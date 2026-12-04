@@ -206,7 +206,7 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
       {wizard !== "home" && (
         <ol className="grid grid-cols-3 gap-2 text-center text-sm font-bold" aria-label={t.pipelineTitle}>
           {[t.stepCountry, t.stepPapers, t.stepResult].map((label, index) => (
-            <li key={label} className="card py-2" aria-current={stepNo === index + 1 ? "step" : undefined}>
+            <li key={label} className={`card step-pill py-2 ${stepNo === index + 1 ? "step-on" : ""}`} aria-current={stepNo === index + 1 ? "step" : undefined}>
               <span className="block text-[var(--green)]" dir="ltr">{index + 1}</span>
               {label}
             </li>
@@ -219,12 +219,7 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
           <section className="grid items-center gap-4 md:grid-cols-[1fr_auto]">
             <div>
               <h1 className="text-3xl font-bold leading-snug md:text-4xl">{t.homeLead}</h1>
-              {prefs.lang === "ur" && <p className="roman" dir="ltr">{t.startRoman}</p>}
               <p className="lock mt-4"><LockIcon />{t.lockBadge}</p>
-            </div>
-            <div className="flex justify-center gap-4" aria-hidden="true">
-              <WomanMark />
-              <ParentMark />
             </div>
           </section>
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -241,7 +236,7 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
           </section>
           {recent.length > 0 && (
             <section>
-              <h2 className="text-xl font-bold">{t.recentTitle}</h2>
+              <h2 className="recent-title text-xl font-bold">{t.recentTitle}</h2>
               <ul className="mt-2">
                 {recent.map((audit) => (
                   <li key={audit.id}>
@@ -319,7 +314,7 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
               const state = stageIndex < 0 ? "wait" : index < stageIndex ? "done" : index === stageIndex ? "current" : "wait";
               const word = state === "done" ? t.stepDone : state === "current" ? t.stepNow : t.stepWait;
               return (
-                <li key={stage} data-state={state} className="card flex min-h-12 items-center justify-between gap-3">
+                <li key={stage} data-state={state} className="card stage-row">
                   <span>
                     {stageLabel[stage]}
                     {prefs.lang === "ur" && stage === "agent" && <span className="roman block" dir="ltr">Hisab lagaya ja raha hai</span>}

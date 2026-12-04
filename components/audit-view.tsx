@@ -75,6 +75,27 @@ function ListenButton({ text }: { text: string }) {
   );
 }
 
+function humanize(text: string): string {
+  return text
+    .replaceAll("bank_statement", "bank statement")
+    .replaceAll(/\bcnic\b/gi, "CNIC")
+    .replaceAll(/\bnoc\b/gi, "NOC")
+    .replaceAll(/\bitinerary\b/gi, "itinerary");
+}
+
+function Mixed({ text }: { text: string }) {
+  const parts = humanize(text).split(
+    /(\d{5}-\d{7}-\d|\d{4}\*-\*{7}-\d|Rs\s[\d,]+|PKR\s[\d,]+|£[\d,]+|€[\d,]+|\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2})/g,
+  );
+  return parts.map((part, index) =>
+    index % 2 === 1 ? (
+      <bdi key={index} dir="ltr">{part}</bdi>
+    ) : (
+      <span key={index}>{part}</span>
+    ),
+  );
+}
+
 function tone(severity: Finding["severity"]): string {
   if (severity === "critical") return "light-red";
   if (severity === "info") return "light-green";
@@ -110,22 +131,28 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
   return (
     <article className="grid gap-4">
       <p><Link className="btn-line" href="/">{t.backStep}</Link></p>
-      <header className="card">
-        <p className="text-sm font-bold">{audit.mode === "demo" ? t.fictional : t.liveGemini}</p>
-        <h1 className="mt-1 text-4xl font-bold" dir="ltr">{audit.file.applicantName}</h1>
+      <header className="card score-card">
+        <p className="text-sm font-bold">{audit.mode === "demo" && audit.engine === "gemini" ? `${t.fictional} · Gemini` : audit.mode === "demo" ? t.fictional : t.liveGemini}</p>
+        <h1 className="score-name" dir="ltr">{audit.file.applicantName}</h1>
         <p>{destinationName(audit.file.destination, lang)}</p>
         <p className="text-sm" dir="ltr">{dayMonthYear(audit.asOf)}</p>
-        <p className="mt-4 text-6xl font-bold" aria-label={`${audit.score} / 100. ${band}`}>{audit.score}</p>
-        <p className="font-bold">{band}</p>
+        <div className="score-block">
+          <p className="score-num" dir="ltr" aria-label={`${audit.score} / 100. ${band}`}>{audit.score}</p>
+          <p className="score-band">{band}</p>
+        </div>
         <div className="meter mt-3" aria-hidden="true"><span style={{ width: `${audit.score}%` }} /></div>
         <div className="mt-4"><ListenButton text={audit.summaryUr} /></div>
       </header>
       {(lang === "ur" ? audit.demoNoteUr : audit.demoNoteEn) && (
         <p className="card">{/GEMINI|API key|کنجی/i.test((lang === "ur" ? audit.demoNoteUr : audit.demoNoteEn) ?? "") ? `${t.fictional}. ${t.step2}` : (lang === "ur" ? isolateLatin(audit.demoNoteUr ?? "") : audit.demoNoteEn)}</p>
       )}
-      <section className="card urdu" lang="ur" dir="rtl">
+      <section className="card">
         <h2 className="text-2xl font-bold">{t.familyTitle}</h2>
-        <p className="mt-2">{isolateLatin(audit.summaryUr)}</p>
+        <div className="urdu mt-3" lang="ur" dir="rtl">
+          {audit.summaryUr.split(/\n+/).filter(Boolean).map((line) => (
+            <p key={line.slice(0, 24)} className="mb-3"><Mixed text={line} /></p>
+          ))}
+        </div>
       </section>
       <section>
         <h2 className="text-2xl font-bold">{t.flagsTitle}</h2>
@@ -133,9 +160,9 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
           {flags.map((finding) => (
             <li key={finding.id} className={`card ${tone(finding.severity)}`}>
               <p className="text-sm font-bold">{finding.severity === "critical" ? t.severityCritical : finding.severity === "minor" ? t.severityMinor : t.severityMajor}</p>
-              <h3 className="text-xl font-bold">{lang === "ur" ? isolateLatin(finding.titleUr) : finding.titleEn}</h3>
-              <p className="mt-2">{lang === "ur" ? isolateLatin(finding.detailUr) : finding.detailEn}</p>
-              <p className="mt-2 font-bold">{lang === "ur" ? isolateLatin(finding.fixUr) : finding.fixEn}</p>
+              <h3 className="text-xl font-bold"><Mixed text={lang === "ur" ? finding.titleUr : finding.titleEn} /></h3>
+              <p className="mt-2"><Mixed text={lang === "ur" ? finding.detailUr : finding.detailEn} /></p>
+              <p className="mt-2 font-bold"><Mixed text={lang === "ur" ? finding.fixUr : finding.fixEn} /></p>
               <div className="mt-3"><ListenButton text={`${finding.titleUr}. ${finding.fixUr}`} /></div>
             </li>
           ))}
@@ -147,7 +174,7 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
         <ul className="mt-2">
           {audit.checklist.map((item) => (
             <li key={item.id} className="card mt-2">
-              <label className="flex min-h-12 items-start gap-3">
+              <label className="check-row">
                 <input className="mt-1 size-6" type="checkbox" checked={Boolean(checked[item.id])} onChange={() => setChecked((current) => ({ ...current, [item.id]: !current[item.id] }))} />
                 <span>{lang === "ur" ? isolateLatin(item.ur) : item.en}</span>
               </label>
@@ -174,13 +201,13 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
         <p className="mt-2 text-sm">{t.letterNote}</p>
         <pre className="mt-3 whitespace-pre-wrap" dir="ltr">{audit.coverLetter}</pre>
       </section>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="flex flex-col gap-3">
         <button className="btn" type="button" onClick={share}>{t.shareWhatsApp}</button>
         <a className="btn" href={`/api/audits/${audit.id}/report`}>{t.downloadReport}</a>
         {canDelete && !confirming && <button className="btn-line" type="button" onClick={() => setConfirming(true)}>{t.deleteAudit}</button>}
         {canDelete && confirming && <button className="btn" type="button" onClick={remove}>{t.confirmDelete}</button>}
       </div>
-      <details className="card">
+      <details className="card tech-card">
         <summary className="min-h-12 cursor-pointer font-bold">{t.techDetails}</summary>
         <p className="mt-3 text-sm">{audit.grounding?.noteEn}</p>
         <ul className="mt-2 text-sm">
@@ -188,18 +215,16 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
             <li key={source.url}><a className="underline" href={source.url}>{source.title}</a></li>
           ))}
         </ul>
-        <table className="mono mt-3">
-          <tbody>
-            {(audit.usage ?? []).map((call, index) => (
-              <tr key={`${call.agent}-${index}`}>
-                <td>{call.agent}</td>
-                <td dir="ltr">{call.model}</td>
-                <td dir="ltr">{call.totalTokens}</td>
-                <td dir="ltr">{call.latencyMs} ms</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="mono mt-3" dir="ltr">
+          {(audit.usage ?? []).map((call, index) => (
+            <div key={`${call.agent}-${index}`} className="usage-row">
+              <span><b>{t.usageAgent}</b> {call.agent}</span>
+              <span><b>{t.usageModel}</b> {call.model}</span>
+              <span><b>{t.usageTokens}</b> {call.totalTokens}</span>
+              <span><b>{t.usageTime}</b> {call.latencyMs} ms</span>
+            </div>
+          ))}
+        </div>
         <ol className="mt-3 text-sm">
           {audit.trace.map((step, index) => (
             <li key={`${step.tool}-${index}`} className="border-t border-[var(--line)] py-2">

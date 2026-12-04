@@ -218,7 +218,7 @@ export function checkCrossDocumentConsistency(
       const described = outliers
         .map(
           (pair) =>
-            `${pair.leftSource} "${pair.left}" vs ${pair.rightSource} "${pair.right}" (Levenshtein ${pair.distance}, similarity ${Math.round(pair.similarity * 100)}%)`,
+            `${sourceLabel(pair.leftSource)} "${pair.left}" and ${sourceLabel(pair.rightSource)} "${pair.right}"`,
         )
         .join("; ");
       findings.push({
@@ -254,8 +254,8 @@ export function checkCrossDocumentConsistency(
     const [first, second] = cnicNorms;
     const distance = levenshtein(first, second);
     const described = cnics
-      .map((item) => `${item.source} ${item.cnic}`)
-      .join("; ");
+      .map((item) => `${sourceLabel(item.source)}`)
+      .join(", ");
     findings.push({
       id: "cnic-mismatch",
       tool,
@@ -356,6 +356,19 @@ export function checkCrossDocumentConsistency(
   };
 }
 
+function sourceLabel(source: string): string {
+  const labels: Record<string, string> = {
+    cnic: "CNIC",
+    noc: "NOC",
+    bank_statement: "bank statement",
+    application: "application",
+    tax: "tax return",
+    refusal: "refusal letter",
+    itinerary: "itinerary",
+  };
+  return labels[source] ?? "document";
+}
+
 function studentMonths(file: VisaFile): number {
   if (file.durationDays && file.durationDays < UK_STUDENT.maxMonths * 30) {
     return Math.max(1, Math.ceil(file.durationDays / 30));
@@ -406,6 +419,14 @@ export function checkFundsAgainstSubsistence(
     const stay = file.accommodation === "hotel" ? "a hotel booking" : file.accommodation === "host" ? "a host attestation" : "no accommodation proof";
     ruleEn = `France reference amount of €${daily} per day with ${stay}, for ${days || "an unknown number of"} days. ${FRANCE_REFERENCE.citation}`;
     ruleUr = `فرانس کے لیے روزانہ ${daily} یورو، ${days || "نامعلوم"} دن۔ یہ حوالہ رقم ہے، ضمانت نہیں۔ درخواست سے پہلے تازہ جدول دیکھ لیں۔`;
+  } else if (file.destination === "uk-visitor") {
+    const days = file.durationDays ?? 0;
+    if (!days) partial = true;
+    const daily = 100;
+    living = daily * days;
+    required = living;
+    ruleEn = `UK visit. No tuition is added. The 28-day minimum balance is compared with a planning estimate of £${daily} a day for ${days || "an unknown number of"} days (£${living.toLocaleString("en-GB")}). This is not a published Home Office daily rate.`;
+    ruleUr = `برطانیہ کی زیارت۔ فیس شامل نہیں۔ 28 دن کی کم ترین رقم کا موازنہ سفر کے اندازے سے ہے: روزانہ ${daily} پاؤنڈ، ${days || "نامعلوم"} دن، کل ${living.toLocaleString("en-GB")} پاؤنڈ۔ یہ سرکاری روزانہ شرح نہیں۔`;
   } else {
     const monthly =
       file.studyLocation === "london"
@@ -469,9 +490,13 @@ export function checkFundsAgainstSubsistence(
       detailEn: `The check uses the lowest balance in the 28-day window, not the closing balance. Required ${formatMoney(currency, required)}. Seasoned funds ${formatMoney(currency, seasonedForeign)} (${formatPkr(seasonedPkr)}). Closing balance ${formatMoney(currency, closingForeign)} (${formatPkr(file.bank.closingBalancePkr)}). Shortfall about ${formatMoney(currency, shortfall)} at ${fxLabel}, dated ${file.fx.asOf}. ${file.fx.note}`,
       detailUr: `حساب آخری بیلنس سے نہیں، اٹھائیس دن کے سب سے کم بیلنس سے ہوتا ہے۔ مطلوب ${formatMoney(currency, required)}۔ اٹھائیس دن والی رقم ${formatMoney(currency, seasonedForeign)} (${formatPkr(seasonedPkr)})۔ آخری بیلنس ${formatMoney(currency, closingForeign)}۔ کمی تقریباً ${formatMoney(currency, shortfall)}۔ شرح ${fxLabel}، تاریخ ${file.fx.asOf}۔ یہ شرح صرف اندازہ ہے، بینک کی شرح درخواست والے دن دیکھیں۔`,
       fixEn:
-        "Show a seasoned balance that covers the full requirement, or reduce what is unpaid (a tuition receipt) so the requirement falls to the money you can prove.",
+        file.destination === "uk-visitor"
+          ? "Keep the 28-day minimum high enough for the trip, or shorten the trip so it matches the money you can show."
+          : "Show a seasoned balance that covers the full requirement, or reduce what is unpaid (a tuition receipt) so the requirement falls to the money you can prove.",
       fixUr:
-        "پوری مطلوبہ رقم اٹھائیس دن اکاؤنٹ میں رکھیں، یا فیس کی رسید سے باقی فیس کم کروائیں تاکہ جتنی رقم ثابت ہو سکے اتنا ہی مطالبہ رہے۔",
+        file.destination === "uk-visitor"
+          ? "28 دن کی کم ترین رقم سفر کے لیے کافی رکھیں، یا سفر چھوٹا کریں۔"
+          : "پوری مطلوبہ رقم اٹھائیس دن اکاؤنٹ میں رکھیں، یا فیس کی رسید سے باقی فیس کم کروائیں تاکہ جتنی رقم ثابت ہو سکے اتنا ہی مطالبہ رہے۔",
       evidence: `shortfall ${Math.round(shortfall)} ${currency}`,
     });
   } else if (!findings.some((item) => item.id === "tuition-unknown")) {

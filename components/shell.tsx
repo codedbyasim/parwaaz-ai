@@ -1,54 +1,55 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/graphics";
 import { usePrefs } from "@/components/prefs";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { t, prefs, setLang, toggleHc, toggleLg } = usePrefs();
-  const helpRef = useRef<HTMLDialogElement>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   return (
     <>
       <a className="skip" href="#content">{t.skip}</a>
       <header className="mast">
-        <div className="wrap flex flex-wrap items-center justify-between gap-2 py-2">
-          <Link href="/" className="inline-flex min-h-12 items-center gap-2">
+        <div className="wrap mast-row">
+          <Link href="/" className="inline-flex min-h-10 items-center gap-2">
             <BrandMark />
-            <span>
-              <span className="nast text-2xl text-[var(--green)]" lang="ur">پرواز</span>
-              <span className="roman block">{t.tagline}</span>
-            </span>
+            <span className="nast text-xl text-[var(--green)]" lang="ur">پرواز</span>
           </Link>
-          <nav className="flex max-w-full flex-wrap items-center justify-end gap-2" aria-label={t.tagline}>
-            <Link className="btn-line" href="/history">{t.historyLink}</Link>
-            <button type="button" className="btn-line" onClick={() => helpRef.current?.showModal()}>{t.help}</button>
-            <button type="button" className="choice border border-[var(--line)]" aria-pressed={prefs.lang === "ur"} onClick={() => setLang(prefs.lang === "ur" ? "en" : "ur")}>
-              {prefs.lang === "ur" ? "English" : "اردو"}
+          <nav className="mast-nav" aria-label={t.tagline}>
+            <Link className="chip" href="/history">{t.historyLink}</Link>
+            <button type="button" className="chip" aria-expanded={helpOpen} onClick={() => setHelpOpen((open) => !open)}>{t.help}</button>
+            <button type="button" className="chip" aria-pressed={prefs.lang === "ur"} onClick={() => setLang(prefs.lang === "ur" ? "en" : "ur")}>
+              {prefs.lang === "ur" ? "EN" : "اردو"}
             </button>
-            <button type="button" className="choice border border-[var(--line)]" aria-pressed={prefs.hc} onClick={toggleHc}>{t.contrast}</button>
-            <button type="button" className="choice border border-[var(--line)]" aria-pressed={prefs.lg} onClick={toggleLg}>A+</button>
+            <details className="more">
+              <summary className="chip">Aa</summary>
+              <div className="more-panel">
+                <button type="button" className="chip" aria-pressed={prefs.hc} onClick={toggleHc}>{t.contrast}</button>
+                <button type="button" className="chip" aria-pressed={prefs.lg} onClick={toggleLg}>A+</button>
+              </div>
+            </details>
           </nav>
         </div>
       </header>
-      <main id="content" className="wrap py-4 pb-8">{children}</main>
+      {helpOpen && (
+        <section className="wrap help-sheet" role="dialog" aria-labelledby="help-title">
+          <h2 id="help-title" className="text-2xl font-bold">{t.help}</h2>
+          <div className="mt-4 grid gap-6">
+            <div><p className="font-bold">{t.faq1q}</p><p className="mt-3">{t.faq1a}</p><p className="cnic-sample mt-3" dir="ltr"><bdi>{t.cnicSample}</bdi></p></div>
+            <div><p className="font-bold">{t.faq2q}</p><p className="mt-2">{t.faq2a}</p></div>
+            <div><p className="font-bold">{t.faq3q}</p><p className="mt-2">{t.faq3a}</p></div>
+          </div>
+          <button className="btn mt-4" type="button" onClick={() => setHelpOpen(false)}>{t.backStep}</button>
+        </section>
+      )}
+      <main id="content" className="wrap page-pad py-4">{children}</main>
       <footer className="border-t border-[var(--line)]">
         <p className="wrap py-6 text-sm leading-relaxed text-[var(--quiet)]">
           {t.footer} <Link className="underline" href="/usage">{t.techDetails}</Link>
         </p>
       </footer>
-      <dialog ref={helpRef} className="card m-auto w-[min(32rem,calc(100%-32px))]" aria-labelledby="help-title">
-        <h2 id="help-title" className="text-2xl font-bold">{t.help}</h2>
-        <dl className="mt-4 grid gap-4">
-          <div><dt className="font-bold">{t.faq1q}</dt><dd>{t.faq1a}</dd></div>
-          <div><dt className="font-bold">{t.faq2q}</dt><dd>{t.faq2a}</dd></div>
-          <div><dt className="font-bold">{t.faq3q}</dt><dd>{t.faq3a}</dd></div>
-        </dl>
-        <p className="roman mt-3" dir="ltr">{t.cnicSample}</p>
-        <form method="dialog" className="mt-4">
-          <button className="btn" type="submit">{t.backStep}</button>
-        </form>
-      </dialog>
     </>
   );
 }

@@ -22,8 +22,8 @@ export default async function HistoryPage() {
   } as const;
   return (
     <section>
-      <h1 className="text-4xl font-bold">{t.recentTitle}</h1>
-      <p className="mt-3 max-w-xl text-[var(--quiet)]">{t.retentionNote} {t.privacy}</p>
+      <h1 className="recent-title text-4xl font-bold">{t.recentTitle}</h1>
+      <p className="mt-6 max-w-xl leading-relaxed text-[var(--quiet)]">{t.retentionNote} {t.privacy}</p>
       {audits.length === 0 ? (
         <p className="mt-8">{t.recentEmpty} <Link className="underline" href="/#try">{t.fatimaCta}</Link></p>
       ) : (
@@ -32,7 +32,7 @@ export default async function HistoryPage() {
             <li key={audit.id} className="border-t border-[var(--ink)]">
               <Link className="grid min-h-11 gap-1 py-4 sm:grid-cols-[1fr_auto]" href={`/audit/${audit.id}`}>
                 <span>
-                  <span className="block text-sm">{audit.engine === "gemini" ? t.liveGemini : t.fallbackDemo}</span>
+                  <span className="block text-sm">{audit.mode === "demo" && audit.engine === "gemini" ? `${t.fictional} · Gemini` : audit.engine === "gemini" ? t.liveGemini : t.fallbackDemo}</span>
                   <span className="text-2xl font-bold">{audit.applicantName}</span>
                 </span>
                 <span dir="ltr">{audit.score} · {bands[bandOf(audit.score)]}</span>
