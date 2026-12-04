@@ -11,6 +11,7 @@ export const audits = pgTable("audits", {
   payload: text("payload").notNull(),
   ownerHash: text("owner_hash").notNull().default(""),
   visibility: text("visibility").notNull().default("private"),
+  status: text("status").notNull().default("ready"),
 });
 
 export const usageEvents = pgTable("usage_events", {

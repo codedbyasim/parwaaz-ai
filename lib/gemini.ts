@@ -150,12 +150,15 @@ This is not legal advice.`;
 
 function safeError(error: unknown): string {
   const message = error instanceof Error ? error.message : "Gemini request failed";
+  if (/failed query|insert into|update |delete from|usage_events|params:/i.test(message)) {
+    return "The save did not finish.";
+  }
   return message
     .replace(/AIza[\w-]{8,}/g, "[key]")
     .replace(/ya29\.[\w\-._]+/g, "[key]")
     .replace(/postgres(?:ql)?:\/\/\S+/gi, "[database]")
     .replace(/\b\d{5}[-\s]?\d{7}[-\s]?\d\b/g, "[id]")
-    .slice(0, 300);
+    .slice(0, 180);
 }
 
 export interface GeminiRun {

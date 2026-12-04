@@ -71,7 +71,17 @@ export function redact(value: string): string {
 
 export function logError(scope: string, error: unknown): void {
   const message = error instanceof Error ? error.message : "request failed";
-  console.error(scope, redact(message));
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : "";
+  const safe = redact(`${message}\n${cause}`)
+    .replace(/\nparams:[\s\S]*$/i, "\nparams: [redacted]")
+    .replace(/pw_[a-f0-9]{8,}/gi, "pw_[id]")
+    .slice(0, 400);
+  console.error(scope, safe);
+}
+
+export function userFacingFailure(error: unknown): string {
+  logError("audit", error);
+  return "The reading did not finish. You can try a clearer photo, or open a practice file.";
 }
 
 export function maskCnic(value: string): string {

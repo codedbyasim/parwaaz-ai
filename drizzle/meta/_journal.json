@@ -15,6 +15,13 @@
       "when": 1764835200000,
       "tag": "0001_owner_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1764838800000,
+      "tag": "0002_usage_draft",
+      "breakpoints": true
     }
   ]
 }

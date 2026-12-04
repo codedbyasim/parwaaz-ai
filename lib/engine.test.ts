@@ -3,12 +3,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { runDemo } from "./audit";
 import { buildAudit, traceFromTools } from "./compose";
 import { fatimaFile, hassanFile } from "./fixtures";
 import { levenshtein } from "./levenshtein";
 import { renderPdf } from "./pdf";
 import { packetText, parseSampleBundle } from "./sample-format";
 import { visaFileSchema } from "./schema";
+import { userFacingFailure } from "./security";
 import { runTools } from "./tools";
 
 const AS_OF = "2026-12-04";
@@ -147,6 +149,14 @@ test("gemini extraction schema coerces numbers", () => {
   assert.equal(parsed.fictional, false);
 });
 
+test("a database error is not shown as SQL", () => {
+  const shown = userFacingFailure(
+    new Error('Failed query: insert into "usage_events" ("id", "audit_id") values ($1, $2)\nparams: pw_abcdef1234567890:planner'),
+  );
+  assert.equal(/insert|params|usage_events|pw_/.test(shown), false);
+  assert.match(shown, /did not finish/);
+});
+
 test("sqlite stores and reads an audit", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "parwaaz-"));
   const previous = process.env.DATABASE_URL;
@@ -180,6 +190,62 @@ test("sqlite stores and reads an audit", async () => {
     assert.equal(list[0]?.id, "pw_db");
     assert.equal((await db.listAudits(other)).length, 0);
     assert.equal(await db.pingDatabase(), "sqlite");
+
+    const liveId = `pw_${"ab".repeat(32)}`;
+    const planner = {
+      agent: "planner" as const,
+      model: "gemini-3.5-flash",
+      inputTokens: 12,
+      outputTokens: 4,
+      totalTokens: 16,
+      latencyMs: 1746,
+      ok: true,
+      note: "ok",
+    };
+    await db.recordUsage(liveId, [planner], owner);
+    await db.recordUsage(liveId, [planner], owner);
+    assert.equal((await db.listAudits(owner)).some((item) => item.id === liveId), false);
+    assert.equal(await db.getAudit(liveId, owner), null);
+    const usage = await db.usageForAudit(liveId);
+    assert.equal(usage.length, 2);
+    assert.ok(usage.every((row) => row.id.startsWith(`${liveId}:planner:`) && row.totalTokens === 16));
+    const finished = buildAudit({
+      id: liveId,
+      createdAt: "2026-12-04T02:00:00.000Z",
+      asOf: AS_OF,
+      file,
+      tools,
+      trace: traceFromTools(tools, "runtime"),
+      mode: "live",
+      engine: "gemini",
+      documents: [],
+    });
+    await db.saveAudit(finished, { ownerHash: owner, visibility: "private" });
+    const saved = await db.getAudit(liveId, owner);
+    assert.equal(saved?.audit.engine, "gemini");
+    assert.equal((await db.usageForAudit(liveId)).length, 2);
+
+    const fatimaTools = runTools(fatimaFile(), AS_OF);
+    const fatima = buildAudit({
+      id: "pw_fatima",
+      createdAt: "2026-12-04T03:00:00.000Z",
+      asOf: AS_OF,
+      file: fatimaFile(),
+      tools: fatimaTools,
+      trace: traceFromTools(fatimaTools, "runtime"),
+      mode: "demo",
+      engine: "demo-runtime",
+      documents: [],
+    });
+    await db.saveAudit(fatima, { ownerHash: owner, visibility: "public" });
+    assert.equal((await db.getAudit("pw_fatima", owner))?.audit.file.applicantName, "Fatima Noor");
+    if (!process.env.GEMINI_API_KEY && !process.env.GOOGLE_CLOUD_PROJECT) {
+      const events: { type: string; audit?: { id: string; file: { applicantName: string } } }[] = [];
+      await runDemo("fatima", (event) => events.push(event), owner);
+      const done = events.find((event) => event.type === "done");
+      assert.equal(done?.audit?.file.applicantName, "Fatima Noor");
+      assert.ok(done?.audit && (await db.getAudit(done.audit.id, owner))?.audit.file.applicantName === "Fatima Noor");
+    }
   } finally {
     if (previous === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previous;

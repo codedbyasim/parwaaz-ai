@@ -5,9 +5,9 @@ import type { AuditPayload, GroundingInfo, ModelCall, StoredDocument, TraceStep,
 import { todayISO } from "@/lib/domain";
 import { recordUsage, saveAudit } from "@/lib/db/repository";
 import { sampleFile } from "@/lib/fixtures";
-import { getClient, safeError } from "@/lib/gemini";
+import { getClient } from "@/lib/gemini";
 import { isSampleText, packetText, parseSampleBundle } from "@/lib/sample-format";
-import { logError, MAX_FILES, newAuditId, sniffMime, untrustedDocument, validateUpload } from "@/lib/security";
+import { logError, MAX_FILES, newAuditId, sniffMime, untrustedDocument, userFacingFailure, validateUpload } from "@/lib/security";
 import { describeUpload } from "@/lib/storage";
 import { runTools } from "@/lib/tools";
 
@@ -162,7 +162,7 @@ export async function runDemo(caseId: string, emit: (event: AuditEvent) => void,
       asOf,
       excerpt: "",
       onStep: (step) => emit({ type: "tool", step }),
-      onModelCall: (call) => recordUsage(id, [call]),
+      onModelCall: (call) => recordUsage(id, [call], ownerHash),
       parts: [{ text: "Practice file. The extraction is already done. Plan the route, then the checks." }],
     });
     await finish({
@@ -262,7 +262,7 @@ export async function runUpload(files: UploadPart[], emit: (event: AuditEvent) =
       excerpt: untrustedDocument("pdf text", joined.slice(0, 4000)),
       parts: modelParts,
       onStep: (step) => emit({ type: "tool", step }),
-      onModelCall: (call) => recordUsage(id, [call]),
+      onModelCall: (call) => recordUsage(id, [call], ownerHash),
     });
     await finish({
       id,
@@ -281,13 +281,11 @@ export async function runUpload(files: UploadPart[], emit: (event: AuditEvent) =
     });
   } catch (error) {
     if (sample) {
-      await localDemo(sample, documents, emit, `Gemini did not complete (${safeError(error)}).`, ownerHash);
+      logError("upload", error);
+      await localDemo(sample, documents, emit, "The live check did not finish, so the practice result was saved from the bundled file.", ownerHash);
       return;
     }
-    emit({
-      type: "error",
-      message: `The reading did not finish. ${safeError(error)} You can try a clearer photo, or open a practice file.`,
-    });
+    emit({ type: "error", message: userFacingFailure(error) });
   }
 }
 

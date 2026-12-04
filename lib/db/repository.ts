@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import path from "node:path";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import type { AuditPayload, AuditSummary, ModelCall } from "@/lib/domain";
 import { dataDir } from "@/lib/data-dir";
 import { audits, usageEvents } from "@/lib/db/schema";
@@ -18,13 +18,14 @@ CREATE TABLE IF NOT EXISTS audits (
   engine TEXT NOT NULL,
   payload TEXT NOT NULL,
   owner_hash TEXT NOT NULL DEFAULT '',
-  visibility TEXT NOT NULL DEFAULT 'private'
+  visibility TEXT NOT NULL DEFAULT 'private',
+  status TEXT NOT NULL DEFAULT 'ready'
 )`;
 
 const CREATE_USAGE = `
 CREATE TABLE IF NOT EXISTS usage_events (
   id TEXT PRIMARY KEY,
-  audit_id TEXT NOT NULL,
+  audit_id TEXT NOT NULL REFERENCES audits(id),
   created_at TEXT NOT NULL,
   agent TEXT NOT NULL,
   model TEXT NOT NULL,
@@ -54,15 +55,18 @@ type AuditRow = {
   payload: string;
   ownerHash: string;
   visibility: string;
+  status: string;
 };
 
 type Driver = {
   kind: "postgres" | "sqlite";
   insertAudit: (row: AuditRow) => Promise<void>;
+  insertDraft: (row: AuditRow) => Promise<void>;
   getAudit: (id: string) => Promise<AuditRow | null>;
   listAudits: (ownerHash: string, limit: number) => Promise<AuditRow[]>;
   deleteAudit: (id: string, ownerHash: string) => Promise<boolean>;
   insertUsage: (rows: UsageRow[]) => Promise<void>;
+  usageFor: (auditId: string) => Promise<{ id: string; agent: string; totalTokens: number }[]>;
   usageTotals: () => Promise<UsageTotal[]>;
   purge: (cutoffIso: string) => Promise<void>;
   rate: (id: string, limit: number, windowMs: number) => Promise<boolean>;
@@ -108,23 +112,23 @@ async function postgresDriver(url: string): Promise<Driver> {
     ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : "require",
   });
   if (!globalStore.parwaazSchemaReady) {
-    const existing = await client`SELECT to_regclass('public.usage_events') AS name`;
-    if (!existing[0]?.name) {
-      const reserved = await client.reserve();
+    const reserved = await client.reserve();
+    try {
+      await reserved`SELECT pg_advisory_lock(842150451)`;
       try {
-        await reserved`SELECT pg_advisory_lock(842150451)`;
-        const again = await reserved`SELECT to_regclass('public.usage_events') AS name`;
-        if (!again[0]?.name) {
-          await reserved.unsafe(CREATE_AUDITS);
-          await reserved.unsafe(CREATE_USAGE);
-          await reserved.unsafe(CREATE_RATES);
-          await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
-          await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
-        }
-        await reserved`SELECT pg_advisory_unlock(842150451)`;
+        await reserved.unsafe(CREATE_AUDITS);
+        await reserved.unsafe(CREATE_USAGE);
+        await reserved.unsafe(CREATE_RATES);
+        await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
+        await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
+        await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'ready'`;
+        await reserved`ALTER TABLE usage_events ALTER COLUMN id TYPE text`;
+        await reserved`ALTER TABLE usage_events ALTER COLUMN audit_id TYPE text`;
       } finally {
-        reserved.release();
+        await reserved`SELECT pg_advisory_unlock(842150451)`;
       }
+    } finally {
+      reserved.release();
     }
     globalStore.parwaazSchemaReady = true;
   }
@@ -134,21 +138,43 @@ async function postgresDriver(url: string): Promise<Driver> {
     async insertAudit(row) {
       await db.insert(audits).values(row).onConflictDoUpdate({ target: audits.id, set: row });
     },
+    async insertDraft(row) {
+      await db.insert(audits).values(row).onConflictDoNothing();
+    },
     async getAudit(id) {
       const rows = await db.select().from(audits).where(eq(audits.id, id)).limit(1);
-      return rows[0] ?? null;
+      const row = rows[0] ?? null;
+      if (!row || row.status === "draft") return null;
+      return row;
     },
     async listAudits(ownerHash, limit) {
-      return db.select().from(audits).where(eq(audits.ownerHash, ownerHash)).orderBy(desc(audits.createdAt)).limit(limit);
+      return db
+        .select()
+        .from(audits)
+        .where(and(eq(audits.ownerHash, ownerHash), ne(audits.status, "draft")))
+        .orderBy(desc(audits.createdAt))
+        .limit(limit);
     },
     async deleteAudit(id, ownerHash) {
-      const rows = await db.delete(audits).where(sql`${audits.id} = ${id} AND ${audits.ownerHash} = ${ownerHash}`).returning({ id: audits.id });
-      if (rows.length) await db.delete(usageEvents).where(eq(usageEvents.auditId, id));
-      return rows.length > 0;
+      const rows = await db
+        .select({ id: audits.id })
+        .from(audits)
+        .where(sql`${audits.id} = ${id} AND ${audits.ownerHash} = ${ownerHash}`)
+        .limit(1);
+      if (!rows.length) return false;
+      await db.delete(usageEvents).where(eq(usageEvents.auditId, id));
+      await db.delete(audits).where(sql`${audits.id} = ${id} AND ${audits.ownerHash} = ${ownerHash}`);
+      return true;
     },
     async insertUsage(rows) {
       if (!rows.length) return;
       await db.insert(usageEvents).values(rows);
+    },
+    async usageFor(auditId) {
+      return db
+        .select({ id: usageEvents.id, agent: usageEvents.agent, totalTokens: usageEvents.totalTokens })
+        .from(usageEvents)
+        .where(eq(usageEvents.auditId, auditId));
     },
     async usageTotals() {
       const rows = await db
@@ -188,40 +214,57 @@ async function sqliteDriver(): Promise<Driver> {
   const { drizzle } = await import("drizzle-orm/libsql");
   const file = path.join(dataDir(), "parwaaz.db");
   const client = createClient({ url: `file:${file}` });
+  await client.execute("PRAGMA foreign_keys = ON");
   await client.execute(CREATE_AUDITS);
   await client.execute(CREATE_USAGE);
   await client.execute(CREATE_RATES);
   await client.execute("ALTER TABLE audits ADD COLUMN owner_hash TEXT NOT NULL DEFAULT ''").catch(() => undefined);
   await client.execute("ALTER TABLE audits ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private'").catch(() => undefined);
+  await client.execute("ALTER TABLE audits ADD COLUMN status TEXT NOT NULL DEFAULT 'ready'").catch(() => undefined);
   const db = drizzle(client, { schema: { auditsSqlite, usageEventsSqlite } });
   return {
     kind: "sqlite",
     async insertAudit(row) {
       await db.insert(auditsSqlite).values(row).onConflictDoUpdate({ target: auditsSqlite.id, set: row });
     },
+    async insertDraft(row) {
+      await db.insert(auditsSqlite).values(row).onConflictDoNothing();
+    },
     async getAudit(id) {
       const rows = await db.select().from(auditsSqlite).where(eq(auditsSqlite.id, id)).limit(1);
-      return rows[0] ?? null;
+      const row = rows[0] ?? null;
+      if (!row || row.status === "draft") return null;
+      return row;
     },
     async listAudits(ownerHash, limit) {
       return db
         .select()
         .from(auditsSqlite)
-        .where(eq(auditsSqlite.ownerHash, ownerHash))
+        .where(and(eq(auditsSqlite.ownerHash, ownerHash), ne(auditsSqlite.status, "draft")))
         .orderBy(desc(auditsSqlite.createdAt))
         .limit(limit);
     },
     async deleteAudit(id, ownerHash) {
       const rows = await db
-        .delete(auditsSqlite)
+        .select({ id: auditsSqlite.id })
+        .from(auditsSqlite)
         .where(sql`${auditsSqlite.id} = ${id} AND ${auditsSqlite.ownerHash} = ${ownerHash}`)
-        .returning({ id: auditsSqlite.id });
-      if (rows.length) await db.delete(usageEventsSqlite).where(eq(usageEventsSqlite.auditId, id));
-      return rows.length > 0;
+        .limit(1);
+      if (!rows.length) return false;
+      await db.delete(usageEventsSqlite).where(eq(usageEventsSqlite.auditId, id));
+      await db.delete(auditsSqlite).where(sql`${auditsSqlite.id} = ${id} AND ${auditsSqlite.ownerHash} = ${ownerHash}`);
+      return true;
     },
     async insertUsage(rows) {
       if (!rows.length) return;
       await db.insert(usageEventsSqlite).values(rows);
+    },
+    async usageFor(auditId) {
+      const rows = await db
+        .select({ id: usageEventsSqlite.id, agent: usageEventsSqlite.agent, totalTokens: usageEventsSqlite.totalTokens })
+        .from(usageEventsSqlite)
+        .where(eq(usageEventsSqlite.auditId, auditId));
+      return rows.map((row) => ({ ...row, totalTokens: Number(row.totalTokens) }));
     },
     async usageTotals() {
       const rows = await db
@@ -308,17 +351,31 @@ export async function saveAudit(
     payload: JSON.stringify(masked),
     ownerHash: access.ownerHash,
     visibility: access.visibility,
+    status: "ready",
   });
   return masked;
 }
 
-export async function recordUsage(auditId: string, calls: ModelCall[]): Promise<void> {
+export async function recordUsage(auditId: string, calls: ModelCall[], ownerHash = ""): Promise<void> {
   if (!calls.length) return;
   const current = await driver();
   const createdAt = new Date().toISOString();
+  await current.insertDraft({
+    id: auditId,
+    createdAt,
+    mode: "live",
+    destination: "pending",
+    applicantName: "Reading",
+    score: 0,
+    engine: "gemini",
+    payload: "{}",
+    ownerHash,
+    visibility: "private",
+    status: "draft",
+  });
   await current.insertUsage(
     calls.map((call, index) => ({
-      id: `${auditId}:${call.agent}:${index}`,
+      id: `${auditId}:${call.agent}:${index}:${randomBytes(8).toString("hex")}`,
       auditId,
       createdAt,
       agent: call.agent,
@@ -331,6 +388,10 @@ export async function recordUsage(auditId: string, calls: ModelCall[]): Promise<
       note: call.note.slice(0, 180),
     })),
   );
+}
+
+export async function usageForAudit(auditId: string): Promise<{ id: string; agent: string; totalTokens: number }[]> {
+  return (await driver()).usageFor(auditId);
 }
 
 export async function getAudit(
