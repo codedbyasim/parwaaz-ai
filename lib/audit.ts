@@ -152,7 +152,7 @@ export async function runDemo(caseId: string, emit: (event: AuditEvent) => void,
   }
   emit({ type: "status", code: "agent" });
   const id = newAuditId();
-  const deadline = Date.now() + 45_000;
+  const deadline = Date.now() + 55_000;
   try {
     const asOf = todayISO();
     const result = await runLiveAudit({
@@ -252,7 +252,7 @@ export async function runUpload(files: UploadPart[], emit: (event: AuditEvent) =
 
   emit({ type: "status", code: "agent" });
   const id = newAuditId();
-  const deadline = Date.now() + 45_000;
+  const deadline = Date.now() + 55_000;
   try {
     const asOf = todayISO();
     const result = await runLiveAudit({
