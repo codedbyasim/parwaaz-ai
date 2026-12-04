@@ -4,6 +4,7 @@ import {
   formatLong,
   formatMoney,
   formatPkr,
+  normalizeDateISO,
   type Finding,
   type FundsView,
   type ParkingView,
@@ -17,7 +18,15 @@ import {
   normPassport,
   similarity,
 } from "@/lib/levenshtein";
-import { FRANCE_REFERENCE, UK_STUDENT } from "@/lib/rules";
+import {
+  AUSTRALIA_REFERENCE,
+  CANADA_REFERENCE,
+  FRANCE_REFERENCE,
+  OTHER_REFERENCE,
+  UAE_GULF_REFERENCE,
+  UK_STUDENT,
+  USA_REFERENCE,
+} from "@/lib/rules";
 
 export interface ToolOutput<T> {
   findings: Finding[];
@@ -72,12 +81,19 @@ export function detectMoneyParking(file: VisaFile): ToolOutput<ParkingView | nul
   }
 
   const bank = file.bank;
-  const transactions = [...bank.transactions].sort((a, b) => a.date.localeCompare(b.date));
-  const windowEnd = bank.periodEnd;
-  const windowStart = addDays(windowEnd, -(UK_STUDENT.heldDays - 1));
+  const baseTransactions =
+    bank.transactions.length >= 2 && bank.transactions[0].date > bank.transactions[bank.transactions.length - 1].date
+      ? [...bank.transactions].reverse()
+      : [...bank.transactions];
+  const transactions = baseTransactions.sort((a, b) => a.date.localeCompare(b.date));
+  const windowEnd = normalizeDateISO(bank.periodEnd) || bank.periodEnd;
+  const hasValidEnd = /^\d{4}-\d{2}-\d{2}$/.test(windowEnd);
+  const windowStart = hasValidEnd ? addDays(windowEnd, -(UK_STUDENT.heldDays - 1)) : windowEnd;
   let seasoned = Number.POSITIVE_INFINITY;
-  for (let day = windowStart; day <= windowEnd; day = addDays(day, 1)) {
-    seasoned = Math.min(seasoned, balanceOn(bank.openingBalancePkr, transactions, day));
+  if (hasValidEnd && /^\d{4}-\d{2}-\d{2}$/.test(windowStart) && windowStart <= windowEnd) {
+    for (let day = windowStart; day <= windowEnd; day = addDays(day, 1)) {
+      seasoned = Math.min(seasoned, balanceOn(bank.openingBalancePkr, transactions, day));
+    }
   }
   if (!Number.isFinite(seasoned)) seasoned = bank.openingBalancePkr;
 
@@ -98,11 +114,12 @@ export function detectMoneyParking(file: VisaFile): ToolOutput<ParkingView | nul
       amountPkr: tx.amountPkr,
       description: tx.description,
       daysBeforeEnd: daysBetween(tx.date, windowEnd),
-      insideWindow: tx.date >= windowStart && tx.date <= windowEnd,
+      insideWindow: hasValidEnd && tx.date >= windowStart && tx.date <= windowEnd,
     }));
 
   const findings: Finding[] = [];
-  for (const deposit of largeDeposits) {
+  let unseasonedCount = 0;
+  for (const [idx, deposit] of largeDeposits.entries()) {
     const cashLike = /cash|counter|third party|unknown|gift|family/i.test(deposit.description);
     const unexplained =
       cashLike || (/deposit/i.test(deposit.description) && !/salary|payroll/i.test(deposit.description));
@@ -114,8 +131,10 @@ export function detectMoneyParking(file: VisaFile): ToolOutput<ParkingView | nul
       : "فائل میں ٹیکس گوشوارہ نہیں، اس لیے اس رقم کا منبع واضح نہیں۔";
 
     if (deposit.insideWindow && unexplained) {
+      const id = unseasonedCount === 0 ? "unseasoned-lump-sum" : `unseasoned-lump-sum-${deposit.date}-${idx}`;
+      unseasonedCount += 1;
       findings.push({
-        id: "unseasoned-lump-sum",
+        id,
         tool,
         severity: "critical",
         titleEn: "A large cash credit was not held for 28 days",
@@ -392,7 +411,7 @@ export function checkFundsAgainstSubsistence(
   }
 
   const findings: Finding[] = [];
-  let currency: "GBP" | "EUR" = "GBP";
+  let currency: FundsView["currency"] = "GBP";
   let living = 0;
   let tuitionOutstanding = 0;
   let required = 0;
@@ -427,6 +446,82 @@ export function checkFundsAgainstSubsistence(
     required = living;
     ruleEn = `UK visit. No tuition is added. The 28-day minimum balance is compared with a planning estimate of £${daily} a day for ${days || "an unknown number of"} days (£${living.toLocaleString("en-GB")}). This is not a published Home Office daily rate.`;
     ruleUr = `برطانیہ کی زیارت۔ فیس شامل نہیں۔ 28 دن کی کم ترین رقم کا موازنہ سفر کے اندازے سے ہے: روزانہ ${daily} پاؤنڈ، ${days || "نامعلوم"} دن، کل ${living.toLocaleString("en-GB")} پاؤنڈ۔ یہ سرکاری روزانہ شرح نہیں۔`;
+  } else if (file.destination === "canada") {
+    currency = "CAD";
+    fx = file.fx.pkrPerCad ?? 205;
+    fxLabel = `${fx} PKR per CAD`;
+    const isStudy = Boolean(file.course || file.institution || file.tuitionTotalGbp != null);
+    if (isStudy) {
+      const days = file.durationDays;
+      living =
+        days && days < 365
+          ? Math.round((CANADA_REFERENCE.livingYearCad * days) / 365)
+          : CANADA_REFERENCE.livingYearCad;
+      const unpaidGbp =
+        file.tuitionTotalGbp != null ? Math.max(0, file.tuitionTotalGbp - (file.tuitionPaidGbp ?? 0)) : 0;
+      tuitionOutstanding = Math.round(unpaidGbp * (file.fx.pkrPerGbp / fx));
+      required = living + tuitionOutstanding;
+      ruleEn = `${CANADA_REFERENCE.citation} Living benchmark: ${formatMoney("CAD", living)}. Stated unpaid tuition: ${formatMoney("CAD", tuitionOutstanding)}${unpaidGbp > 0 ? " (converted from GBP at the illustrative cross-rate)" : ""}.`;
+      ruleUr = `کینیڈا اسٹڈی پرمٹ کا معیار: رہائش ${formatMoney("CAD", living)} اور باقی فیس ${formatMoney("CAD", tuitionOutstanding)}۔ درخواست سے پہلے تازہ آئی آر سی سی جدول دیکھ لیں۔`;
+    } else {
+      const days = file.durationDays ?? 0;
+      if (!days) partial = true;
+      living = CANADA_REFERENCE.visitPerDayCad * days;
+      required = living;
+      ruleEn = `Canada visit. Planning estimate of CA$${CANADA_REFERENCE.visitPerDayCad} a day for ${days || "an unknown number of"} days (${formatMoney("CAD", living)}). ${CANADA_REFERENCE.citation}`;
+      ruleUr = `کینیڈا وزیٹر۔ سفر کا اندازہ روزانہ ${CANADA_REFERENCE.visitPerDayCad} کینیڈین ڈالر، ${days || "نامعلوم"} دن، کل ${formatMoney("CAD", living)}۔`;
+    }
+  } else if (file.destination === "australia") {
+    currency = "AUD";
+    fx = file.fx.pkrPerAud ?? 185;
+    fxLabel = `${fx} PKR per AUD`;
+    const isStudy = Boolean(file.course || file.institution || file.tuitionTotalGbp != null);
+    if (isStudy) {
+      living = AUSTRALIA_REFERENCE.livingYearAud;
+      const unpaidGbp =
+        file.tuitionTotalGbp != null ? Math.max(0, file.tuitionTotalGbp - (file.tuitionPaidGbp ?? 0)) : 0;
+      tuitionOutstanding = Math.round(unpaidGbp * (file.fx.pkrPerGbp / fx));
+      required = living + tuitionOutstanding;
+      ruleEn = `${AUSTRALIA_REFERENCE.citation} Living benchmark: ${formatMoney("AUD", living)}. Stated unpaid tuition: ${formatMoney("AUD", tuitionOutstanding)}${unpaidGbp > 0 ? " (converted from GBP at the illustrative cross-rate)" : ""}.`;
+      ruleUr = `آسٹریلیا اسٹوڈنٹ ویزا معیار: رہائش ${formatMoney("AUD", living)} اور باقی فیس ${formatMoney("AUD", tuitionOutstanding)}۔`;
+    } else {
+      const days = file.durationDays ?? 0;
+      if (!days) partial = true;
+      living = AUSTRALIA_REFERENCE.visitPerDayAud * days;
+      required = living;
+      ruleEn = `Australia visit. Planning estimate of A$${AUSTRALIA_REFERENCE.visitPerDayAud} a day for ${days || "an unknown number of"} days (${formatMoney("AUD", living)}). ${AUSTRALIA_REFERENCE.citation}`;
+      ruleUr = `آسٹریلیا وزیٹر۔ سفر کا اندازہ روزانہ ${AUSTRALIA_REFERENCE.visitPerDayAud} آسٹریلوی ڈالر، ${days || "نامعلوم"} دن، کل ${formatMoney("AUD", living)}۔`;
+    }
+  } else if (file.destination === "usa") {
+    currency = "USD";
+    fx = file.fx.pkrPerUsd ?? 280;
+    fxLabel = `${fx} PKR per USD`;
+    const days = file.durationDays ?? 0;
+    if (!days) partial = true;
+    living = USA_REFERENCE.visitPerDayUsd * days;
+    required = living;
+    ruleEn = `USA visit. Planning estimate of US$${USA_REFERENCE.visitPerDayUsd} a day for ${days || "an unknown number of"} days (${formatMoney("USD", living)}). ${USA_REFERENCE.citation}`;
+    ruleUr = `امریکہ ویزا۔ سفر کا اندازہ روزانہ ${USA_REFERENCE.visitPerDayUsd} امریکی ڈالر، ${days || "نامعلوم"} دن۔ یہ صرف منصوبہ بندی کا اندازہ ہے، کوئی سرکاری روزانہ شرح نہیں۔`;
+  } else if (file.destination === "uae-gulf") {
+    currency = "AED";
+    fx = file.fx.pkrPerAed ?? 76;
+    fxLabel = `${fx} PKR per AED`;
+    const days = file.durationDays ?? 0;
+    if (!days) partial = true;
+    living = UAE_GULF_REFERENCE.visitPerDayAed * days;
+    required = living;
+    ruleEn = `UAE / Gulf visit. Planning estimate of AED ${UAE_GULF_REFERENCE.visitPerDayAed} a day for ${days || "an unknown number of"} days (${formatMoney("AED", living)}). ${UAE_GULF_REFERENCE.citation}`;
+    ruleUr = `یو اے ای / خلیج ویزا۔ سفر کا اندازہ روزانہ ${UAE_GULF_REFERENCE.visitPerDayAed} درہم، ${days || "نامعلوم"} دن، کل ${formatMoney("AED", living)}۔`;
+  } else if (file.destination === "other") {
+    currency = "USD";
+    fx = file.fx.pkrPerUsd ?? 280;
+    fxLabel = `${fx} PKR per USD`;
+    const days = file.durationDays ?? 0;
+    if (!days) partial = true;
+    living = OTHER_REFERENCE.visitPerDayUsd * days;
+    required = living;
+    ruleEn = `Other country visa. Planning estimate of US$${OTHER_REFERENCE.visitPerDayUsd} a day for ${days || "an unknown number of"} days (${formatMoney("USD", living)}). ${OTHER_REFERENCE.citation}`;
+    ruleUr = `دیگر ملک کا ویزا۔ سفر کا اندازہ روزانہ ${OTHER_REFERENCE.visitPerDayUsd} امریکی ڈالر، ${days || "نامعلوم"} دن۔ متعلقہ سفارت خانے کا قاعدہ ضرور دیکھیں۔`;
   } else {
     const monthly =
       file.studyLocation === "london"
@@ -481,6 +576,11 @@ export function checkFundsAgainstSubsistence(
 
   if (!partial && shortfall > 0) {
     const ratio = required > 0 ? shortfall / required : 1;
+    const isStudentCase =
+      file.destination === "uk-student" ||
+      ((file.destination === "canada" || file.destination === "australia") &&
+        Boolean(file.course || file.institution || file.tuitionTotalGbp != null));
+    const isVisitRoute = !isStudentCase;
     findings.push({
       id: "funds-shortfall",
       tool,
@@ -490,14 +590,26 @@ export function checkFundsAgainstSubsistence(
       detailEn: `The check uses the lowest balance in the 28-day window, not the closing balance. Required ${formatMoney(currency, required)}. Seasoned funds ${formatMoney(currency, seasonedForeign)} (${formatPkr(seasonedPkr)}). Closing balance ${formatMoney(currency, closingForeign)} (${formatPkr(file.bank.closingBalancePkr)}). Shortfall about ${formatMoney(currency, shortfall)} at ${fxLabel}, dated ${file.fx.asOf}. ${file.fx.note}`,
       detailUr: `حساب آخری بیلنس سے نہیں، اٹھائیس دن کے سب سے کم بیلنس سے ہوتا ہے۔ مطلوب ${formatMoney(currency, required)}۔ اٹھائیس دن والی رقم ${formatMoney(currency, seasonedForeign)} (${formatPkr(seasonedPkr)})۔ آخری بیلنس ${formatMoney(currency, closingForeign)}۔ کمی تقریباً ${formatMoney(currency, shortfall)}۔ شرح ${fxLabel}، تاریخ ${file.fx.asOf}۔ یہ شرح صرف اندازہ ہے، بینک کی شرح درخواست والے دن دیکھیں۔`,
       fixEn:
-        file.destination === "uk-visitor"
+        isVisitRoute
           ? "Keep the 28-day minimum high enough for the trip, or shorten the trip so it matches the money you can show."
           : "Show a seasoned balance that covers the full requirement, or reduce what is unpaid (a tuition receipt) so the requirement falls to the money you can prove.",
       fixUr:
-        file.destination === "uk-visitor"
+        isVisitRoute
           ? "28 دن کی کم ترین رقم سفر کے لیے کافی رکھیں، یا سفر چھوٹا کریں۔"
           : "پوری مطلوبہ رقم اٹھائیس دن اکاؤنٹ میں رکھیں، یا فیس کی رسید سے باقی فیس کم کروائیں تاکہ جتنی رقم ثابت ہو سکے اتنا ہی مطالبہ رہے۔",
       evidence: `shortfall ${Math.round(shortfall)} ${currency}`,
+    });
+  } else if (partial && !findings.some((item) => item.id === "tuition-unknown")) {
+    findings.push({
+      id: "funds-partial",
+      tool,
+      severity: "info",
+      titleEn: "28-day seasoned balance checked (trip duration not stated)",
+      titleUr: "اٹھائیس دن والا بیلنس دیکھ لیا گیا (سفر کے دن درج نہیں)",
+      detailEn: `The trip duration was not stated in the papers, so no daily total was assumed. Lowest balance in the 28-day window is ${formatMoney(currency, seasonedForeign)} (${formatPkr(seasonedPkr)}), closing balance ${formatMoney(currency, closingForeign)} at ${fxLabel} on ${file.fx.asOf}.`,
+      detailUr: `فائل میں سفر کے دن درج نہیں تھے اس لیے کل اندازہ نہیں لگایا گیا۔ اٹھائیس دن کی مدت میں کم ترین بیلنس ${formatMoney(currency, seasonedForeign)} (${formatPkr(seasonedPkr)}) اور آخری بیلنس ${formatMoney(currency, closingForeign)} ہے۔`,
+      fixEn: "Confirm the exact trip length and check the destination's official funds rule before applying.",
+      fixUr: "درخواست سے پہلے سفر کے دن اور متعلقہ ملک کا سرکاری مالی قاعدہ ضرور دیکھ لیں۔",
     });
   } else if (!findings.some((item) => item.id === "tuition-unknown")) {
     findings.push({

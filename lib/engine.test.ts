@@ -4,14 +4,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runDemo } from "./audit";
-import { buildAudit, traceFromTools } from "./compose";
+import { buildAudit, traceFromTools, urduSummary } from "./compose";
 import { fatimaFile, hassanFile } from "./fixtures";
 import { levenshtein } from "./levenshtein";
 import { renderPdf } from "./pdf";
+import { auditReportPdf } from "./report";
 import { packetText, parseSampleBundle } from "./sample-format";
-import { visaFileSchema } from "./schema";
+import { parseReaderJson, visaFileSchema } from "./schema";
 import { userFacingFailure } from "./security";
-import { runTools } from "./tools";
+import { detectMoneyParking, runTools } from "./tools";
 
 const AS_OF = "2026-12-04";
 
@@ -163,8 +164,9 @@ test("sqlite stores and reads an audit", async () => {
   const previousDir = process.env.DATA_DIR;
   delete process.env.DATABASE_URL;
   process.env.DATA_DIR = dir;
+  let db: typeof import("./db/repository") | undefined;
   try {
-    const db = await import("./db/repository");
+    db = await import("./db/repository");
     db.resetDatabaseForTests();
     const file = hassanFile();
     const tools = runTools(file, AS_OF);
@@ -247,10 +249,346 @@ test("sqlite stores and reads an audit", async () => {
       assert.ok(done?.audit && (await db.getAudit(done.audit.id, owner))?.audit.file.applicantName === "Fatima Noor");
     }
   } finally {
+    db?.resetDatabaseForTests();
     if (previous === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previous;
     if (previousDir === undefined) delete process.env.DATA_DIR;
     else process.env.DATA_DIR = previousDir;
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
   }
+});
+
+test("sqlite auto-purges expired audits and usage_events in FK order", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "parwaaz-purge-"));
+  const previous = process.env.DATABASE_URL;
+  const previousDir = process.env.DATA_DIR;
+  delete process.env.DATABASE_URL;
+  process.env.DATA_DIR = dir;
+  let db: typeof import("./db/repository") | undefined;
+  try {
+    db = await import("./db/repository");
+    db.resetDatabaseForTests();
+    const owner = "ef".repeat(32);
+    const expiredId = `pw_${"99".repeat(32)}`;
+    const file = hassanFile();
+    const tools = runTools(file, AS_OF);
+    const planner = {
+      agent: "planner" as const,
+      model: "gemini-3.5-flash",
+      inputTokens: 10,
+      outputTokens: 5,
+      totalTokens: 15,
+      latencyMs: 120,
+      ok: true,
+      note: "ok",
+    };
+
+    await db.recordUsage(expiredId, [planner], owner);
+    assert.equal((await db.usageForAudit(expiredId)).length, 1);
+
+    const expiredAudit = buildAudit({
+      id: expiredId,
+      createdAt: "2020-01-01T00:00:00.000Z",
+      asOf: AS_OF,
+      file,
+      tools,
+      trace: traceFromTools(tools, "runtime"),
+      mode: "live",
+      engine: "gemini",
+      documents: [],
+    });
+    await db.saveAudit(expiredAudit, { ownerHash: owner, visibility: "private" });
+    assert.equal((await db.getAudit(expiredId, owner))?.audit.id, expiredId);
+
+    db.resetDatabaseForTests();
+    await db.pingDatabase();
+    assert.deepEqual(await db.listAudits(owner), []);
+    assert.equal(await db.getAudit(expiredId, owner), null);
+    assert.deepEqual(await db.usageForAudit(expiredId), []);
+  } finally {
+    db?.resetDatabaseForTests();
+    if (previous === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previous;
+    if (previousDir === undefined) delete process.env.DATA_DIR;
+    else process.env.DATA_DIR = previousDir;
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+  }
+});
+
+test("parseReaderJson and runTools normalize non-ISO and empty dates without RangeError", () => {
+  const parsed = parseReaderJson(
+    JSON.stringify({
+      applicantName: "Ayesha Khan",
+      destination: "uk-visitor",
+      durationDays: 10,
+      identities: [{ source: "cnic", name: "Ayesha Khan", cnic: "35202-1234567-1" }],
+      bank: {
+        bankName: "Meezan Bank",
+        accountMasked: "****1234",
+        periodStart: "19 Nov 2026",
+        periodEnd: "19/11/2026",
+        openingBalancePkr: 900_000,
+        closingBalancePkr: 950_000,
+        transactions: [
+          {
+            date: "19 Nov 2026",
+            description: "Salary credit",
+            direction: "credit",
+            amountPkr: 150_000,
+            balanceAfterPkr: 950_000,
+          },
+        ],
+      },
+      noc: {
+        employer: "Acme Pvt Ltd",
+        role: "Analyst",
+        leaveFrom: "",
+        leaveTo: "19 Nov 2026",
+      },
+      refusal: {
+        date: "19/11/2026",
+        authority: "UK Visas and Immigration",
+        route: "Visitor",
+        quotedClauses: ["V 4.2"],
+        excerpt: "Refused under V 4.2.",
+      },
+    }),
+  );
+  assert.ok(parsed);
+  assert.equal(parsed.bank?.periodStart, "2026-11-19");
+  assert.equal(parsed.bank?.periodEnd, "2026-11-19");
+  assert.equal(parsed.bank?.transactions[0]?.date, "2026-11-19");
+  assert.equal(parsed.noc?.leaveFrom, undefined);
+  assert.equal(parsed.noc?.leaveTo, "2026-11-19");
+  assert.equal(parsed.refusal?.date, "2026-11-19");
+
+  const tools = runTools(parsed, AS_OF);
+  assert.ok(tools.findings.length > 0);
+
+  const emptyDates = parseReaderJson(
+    JSON.stringify({
+      applicantName: "Bilal Ahmed",
+      destination: "other",
+      identities: [],
+      bank: {
+        bankName: "HBL",
+        accountMasked: "****9988",
+        periodStart: "",
+        periodEnd: "",
+        openingBalancePkr: 500_000,
+        closingBalancePkr: 500_000,
+        transactions: [
+          {
+            date: "",
+            description: "Deposit",
+            direction: "credit",
+            amountPkr: 50_000,
+            balanceAfterPkr: 500_000,
+          },
+        ],
+      },
+      refusal: {
+        date: "",
+        authority: "Embassy",
+        route: "Visit",
+        quotedClauses: [],
+        excerpt: "",
+      },
+    }),
+  );
+  assert.ok(emptyDates);
+  assert.equal(emptyDates.bank?.periodStart, "");
+  assert.equal(emptyDates.bank?.periodEnd, "");
+  const emptyTools = runTools(emptyDates, AS_OF);
+  assert.ok(emptyTools.findings.length > 0);
+});
+
+test("global destinations produce expected currencies, cover letters, and valid scores", () => {
+  const cases = [
+    ["canada", "CAD"],
+    ["usa", "USD"],
+    ["australia", "AUD"],
+    ["uae-gulf", "AED"],
+    ["other", "USD"],
+  ] as const;
+
+  for (const [destination, expectedCurrency] of cases) {
+    const file = {
+      ...hassanFile(),
+      destination,
+      destinationDetail: `${destination} visit`,
+      durationDays: 14,
+      insuranceInFile: true,
+    };
+    const tools = runTools(file, AS_OF);
+    const audit = buildAudit({
+      id: `pw_${destination}`,
+      createdAt: "2026-12-04T00:00:00.000Z",
+      asOf: AS_OF,
+      file,
+      tools,
+      trace: traceFromTools(tools, "runtime"),
+      mode: "demo",
+      engine: "demo-runtime",
+      documents: [],
+    });
+    assert.equal(audit.funds?.currency, expectedCurrency);
+    assert.ok(audit.coverLetter.trim().length > 0);
+    assert.ok(Number.isInteger(audit.score) && audit.score >= 0 && audit.score <= 100);
+  }
+});
+
+test("renderPdf replaces £, €, –, and ’ cleanly without UTF-8 mojibake", () => {
+  const bytes = renderPdf([
+    "UK Student maintenance: £1,570/month – London’s rate",
+    "Schengen reference: €65/day – hotel proof",
+  ]);
+  const text = Buffer.from(bytes).toString("latin1");
+  assert.ok(text.includes("GBP 1,570/month - London's rate"));
+  assert.ok(text.includes("EUR 65/day - hotel proof"));
+  assert.equal(text.includes("Â£"), false);
+  assert.equal(text.includes("â‚¬"), false);
+});
+
+test("auditReportPdf produces a styled multi-page consular PDF without mojibake", async () => {
+  const { extractText } = await import("unpdf");
+  const file = fatimaFile();
+  const tools = runTools(file, AS_OF);
+  const audit = buildAudit({
+    id: "pw_" + "ab".repeat(32),
+    createdAt: "2026-12-04T00:00:00.000Z",
+    asOf: AS_OF,
+    file,
+    tools,
+    trace: traceFromTools(tools, "runtime"),
+    mode: "demo",
+    engine: "demo-runtime",
+    documents: [],
+  });
+  const bytes = auditReportPdf(audit);
+  const raw = Buffer.from(bytes).toString("latin1");
+  assert.ok(raw.startsWith("%PDF-1.4"));
+  assert.equal(raw.includes("Â£"), false);
+  assert.equal(raw.includes("â‚¬"), false);
+  assert.ok(raw.includes("/Helvetica-Bold"));
+
+  const extracted = await extractText(bytes, { mergePages: true });
+  assert.match(extracted.text, /PARWAAZ AI/);
+  assert.match(extracted.text, /Fatima Noor/);
+  assert.match(extracted.text, /22 \/ 100/);
+  assert.match(extracted.text, /NOT READY TO FILE/);
+  assert.match(extracted.text, /FINANCIAL & 28-DAY SEASONING CHECK/);
+  assert.match(extracted.text, /FORENSIC FINDINGS & WHAT TO FIX/);
+  assert.match(extracted.text, /DRAFT COVER LETTER/);
+  assert.match(extracted.text, /Legal Disclaimer/);
+  assert.match(extracted.text, /Page 1 of/);
+});
+
+test("detectMoneyParking preserves intra-day chronological order on reverse-chronological statements", () => {
+  const file = {
+    ...hassanFile(),
+    bank: {
+      bankName: "Meezan Bank",
+      accountMasked: "****2290",
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-28",
+      openingBalancePkr: 1_350_000,
+      closingBalancePkr: 1_200_000,
+      // Newest-first statement where same-day transactions appear with the later debit before the earlier credit.
+      transactions: [
+        {
+          date: "2026-11-28",
+          description: "Salary City Grammar School",
+          direction: "credit" as const,
+          amountPkr: 400_000,
+          balanceAfterPkr: 1_200_000,
+        },
+        {
+          date: "2026-11-10",
+          description: "Tuition wire transfer",
+          direction: "debit" as const,
+          amountPkr: 1_200_000,
+          balanceAfterPkr: 800_000,
+        },
+        {
+          date: "2026-11-10",
+          description: "Bonus transfer",
+          direction: "credit" as const,
+          amountPkr: 500_000,
+          balanceAfterPkr: 2_000_000,
+        },
+        {
+          date: "2026-11-01",
+          description: "Salary City Grammar School",
+          direction: "credit" as const,
+          amountPkr: 150_000,
+          balanceAfterPkr: 1_500_000,
+        },
+      ],
+    },
+  };
+
+  const result = detectMoneyParking(file);
+  assert.equal(result.data?.seasonedMinPkr, 800_000);
+});
+
+test("Canada and Australia student routes convert GBP tuition to CAD/AUD and emit student fix text", () => {
+  const base = fatimaFile();
+  const baseFx = {
+    ...base.fx,
+    pkrPerGbp: 372,
+    pkrPerCad: 205,
+    pkrPerAud: 185,
+  };
+  const unpaidGbp = 10_000;
+
+  for (const [destination, currency, targetPerPkr] of [
+    ["canada", "CAD", baseFx.pkrPerCad],
+    ["australia", "AUD", baseFx.pkrPerAud],
+  ] as const) {
+    const file = {
+      ...base,
+      destination,
+      destinationDetail: `${destination} student visa`,
+      institution: "Partner University",
+      course: "MSc Computer Science",
+      tuitionTotalGbp: 22_000,
+      tuitionPaidGbp: 12_000,
+      fx: baseFx,
+    };
+    const tools = runTools(file, AS_OF);
+    const expectedTuition = Math.round(unpaidGbp * (baseFx.pkrPerGbp / targetPerPkr));
+    assert.equal(tools.funds.data?.currency, currency);
+    assert.equal(tools.funds.data?.tuitionOutstanding, expectedTuition);
+    assert.notEqual(tools.funds.data?.tuitionOutstanding, unpaidGbp);
+
+    const shortfall = tools.findings.find((finding) => finding.id === "funds-shortfall");
+    assert.ok(shortfall);
+    assert.match(shortfall.fixEn, /tuition receipt/i);
+    assert.doesNotMatch(shortfall.fixEn, /shorten the trip/i);
+  }
+});
+
+test("buildAudit rejects contradictory Urdu prose when critical findings exist", () => {
+  const file = fatimaFile();
+  const tools = runTools(file, AS_OF);
+  assert.ok(tools.findings.some((finding) => finding.severity === "critical"));
+
+  const contradictory = "فائل مکمل تیار ہے اور کوئی مسئلہ نہیں ہے۔";
+  const audit = buildAudit({
+    id: "pw_ur_guard",
+    createdAt: "2026-12-04T00:00:00.000Z",
+    asOf: AS_OF,
+    file,
+    tools,
+    trace: traceFromTools(tools, "runtime"),
+    mode: "demo",
+    engine: "demo-runtime",
+    documents: [],
+    prose: { summaryUr: contradictory },
+  });
+
+  assert.equal(audit.summaryUr, urduSummary(file, audit.score, tools.findings));
+  assert.doesNotMatch(audit.summaryUr, /کوئی مسئلہ نہیں/);
+  assert.doesNotMatch(audit.summaryUr, /فائل مکمل تیار ہے/);
 });

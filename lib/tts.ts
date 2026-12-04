@@ -64,9 +64,62 @@ function credentials(): { client_email: string; private_key: string } | undefine
 
 function ttsLog(error: unknown): void {
   const raw = error instanceof Error ? error.message : "request failed";
-  const secret = process.env.GOOGLE_TTS_API_KEY?.trim();
-  const message = (secret ? raw.replaceAll(secret, "[key]") : raw).replace(/key=[^&\s]+/gi, "key=[redacted]");
+  let message = raw;
+  for (const secret of [process.env.GOOGLE_TTS_API_KEY?.trim(), process.env.GEMINI_API_KEY?.trim()]) {
+    if (secret) message = message.replaceAll(secret, "[key]");
+  }
+  message = message.replace(/AIza[\w-]{8,}/g, "[key]").replace(/key=[^&\s]+/gi, "key=[redacted]");
   console.error("Cloud TTS request failed", message);
+}
+
+export function splitSpeechChunks(text: string, maxChars = 420): string[] {
+  const clean = text.replace(/\r\n/g, "\n").trim();
+  if (!clean) return [];
+  const cap = Math.max(80, maxChars);
+  const segments: string[] = [];
+  for (const line of clean.split(/\n+/)) {
+    const trimmedLine = line.trim();
+    if (!trimmedLine) continue;
+    const parts = trimmedLine.match(/[^.!?؟۔]+[.!?؟۔]*/g) ?? [trimmedLine];
+    for (const part of parts) {
+      const sentence = part.trim();
+      if (!sentence) continue;
+      if (sentence.length <= cap) {
+        segments.push(sentence);
+        continue;
+      }
+      let rest = sentence;
+      while (rest.length > cap) {
+        let cut = rest.lastIndexOf(" ", cap);
+        if (cut < Math.floor(cap * 0.4)) cut = cap;
+        segments.push(rest.slice(0, cut).trim());
+        rest = rest.slice(cut).trimStart();
+      }
+      if (rest) segments.push(rest);
+    }
+  }
+  const chunks: string[] = [];
+  let current = "";
+  let total = 0;
+  for (const seg of segments) {
+    if (total + seg.length > 2200 && chunks.length > 0) break;
+    const joined = current ? `${current} ${seg}` : seg;
+    if (joined.length <= cap) {
+      current = joined;
+    } else {
+      if (current) {
+        chunks.push(current);
+        total += current.length;
+      }
+      if (total + seg.length > 2200 && chunks.length > 0) {
+        current = "";
+        break;
+      }
+      current = seg.slice(0, cap);
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.slice(0, 6);
 }
 
 async function synthesizeWithApiKey(
@@ -74,22 +127,33 @@ async function synthesizeWithApiKey(
   apiKey: string,
   lang: SpeechLang,
 ): Promise<{ audio: Buffer; voice: string; engine: "cloud" } | null> {
-  const request = ttsSynthRequest(text, lang, apiKey);
-  if (request.url.includes("?") || request.url.includes(apiKey)) return null;
+  const chunks = splitSpeechChunks(text, 420);
+  if (!chunks.length) return null;
   try {
-    const response = await fetch(request.url, {
-      method: "POST",
-      headers: request.headers,
-      body: JSON.stringify(request.body),
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (!response.ok) {
-      console.error("Cloud TTS API key request was refused", response.status);
-      return null;
-    }
-    const body = (await response.json()) as { audioContent?: string };
-    if (!body.audioContent) return null;
-    return { audio: Buffer.from(body.audioContent, "base64"), voice: request.body.voice.name, engine: "cloud" };
+    const buffers = await Promise.all(
+      chunks.map(async (chunk) => {
+        const request = ttsSynthRequest(chunk, lang, apiKey);
+        if (request.url.includes("?") || request.url.includes(apiKey)) return null;
+        const response = await fetch(request.url, {
+          method: "POST",
+          headers: request.headers,
+          body: JSON.stringify(request.body),
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!response.ok) {
+          console.error("Cloud TTS API key request was refused", response.status);
+          return null;
+        }
+        const body = (await response.json()) as { audioContent?: string };
+        return body.audioContent ? Buffer.from(body.audioContent, "base64") : null;
+      }),
+    );
+    if (buffers.some((item) => item === null)) return null;
+    return {
+      audio: Buffer.concat(buffers as Buffer[]),
+      voice: ttsVoice(lang).name,
+      engine: "cloud",
+    };
   } catch (error) {
     ttsLog(error);
     return null;

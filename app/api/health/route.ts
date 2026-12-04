@@ -4,5 +4,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return Response.json(await getHealth());
+  const status = await getHealth();
+  return Response.json(status, { status: status.database === "unavailable" ? 503 : 200 });
 }

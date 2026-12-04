@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Parwaaz AI",
     short_name: "Parwaaz",
-    description: "Visa file audit with Urdu audio for Pakistani applicants.",
+    description: "Global visa file audit with plain Urdu audio for every Pakistani going abroad — study, visit, work, or family.",
     start_url: "/",
     display: "standalone",
     background_color: "#f3ecdf",

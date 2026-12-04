@@ -1,4 +1,15 @@
-export type Destination = "uk-student" | "uk-visitor" | "schengen";
+export const DESTINATIONS = [
+  "uk-student",
+  "uk-visitor",
+  "schengen",
+  "canada",
+  "usa",
+  "australia",
+  "uae-gulf",
+  "other",
+] as const;
+
+export type Destination = (typeof DESTINATIONS)[number];
 
 export type DocSource =
   | "application"
@@ -58,6 +69,10 @@ export interface VisaFile {
   fx: {
     pkrPerGbp: number;
     pkrPerEur: number;
+    pkrPerCad?: number;
+    pkrPerUsd?: number;
+    pkrPerAud?: number;
+    pkrPerAed?: number;
     asOf: string;
     note: string;
   };
@@ -185,7 +200,7 @@ export interface AuditPayload {
 export interface FundsView {
   ruleEn: string;
   ruleUr: string;
-  currency: "GBP" | "EUR";
+  currency: "GBP" | "EUR" | "CAD" | "USD" | "AUD" | "AED";
   required: number;
   living: number;
   tuitionOutstanding: number;
@@ -271,21 +286,68 @@ export function bandOf(score: number): ScoreBand {
   return "not-ready";
 }
 
+export function normalizeDateISO(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+
+  const makeValidIso = (year: number, month: number, day: number): string => {
+    if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return "";
+    if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return "";
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    ) {
+      return "";
+    }
+    return date.toISOString().slice(0, 10);
+  };
+
+  const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/);
+  if (isoMatch) {
+    return makeValidIso(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  }
+
+  const dmyMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmyMatch) {
+    return makeValidIso(Number(dmyMatch[3]), Number(dmyMatch[2]), Number(dmyMatch[1]));
+  }
+
+  if (/[a-zA-Z]/.test(trimmed)) {
+    const hasZone = /(?:Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(trimmed);
+    const parsed = new Date(hasZone ? trimmed : `${trimmed} UTC`);
+    if (!Number.isNaN(parsed.getTime())) {
+      const year = parsed.getUTCFullYear();
+      if (year >= 1900 && year <= 2100) {
+        return parsed.toISOString().slice(0, 10);
+      }
+    }
+  }
+
+  return "";
+}
+
 export function parseISODate(value: string): Date {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1));
+  const iso = normalizeDateISO(value);
+  if (!iso) return new Date(Number.NaN);
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 export function daysBetween(start: string, end: string): number {
-  return Math.round(
-    (parseISODate(end).getTime() - parseISODate(start).getTime()) / 86_400_000,
-  );
+  const startMs = parseISODate(start).getTime();
+  const endMs = parseISODate(end).getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 0;
+  return Math.round((endMs - startMs) / 86_400_000);
 }
 
 export function addDays(value: string, days: number): string {
   const date = parseISODate(value);
+  if (Number.isNaN(date.getTime()) || !Number.isFinite(days)) return value;
   date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString().slice(0, 10);
 }
 
 export function todayISO(): string {
@@ -301,30 +363,44 @@ export function isolateLatin(text: string): string {
 }
 
 export function formatLong(value: string): string {
+  const date = parseISODate(value);
+  if (Number.isNaN(date.getTime())) return value || "unknown date";
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  }).format(parseISODate(value));
+  }).format(date);
 }
 
 export function formatPkr(value: number): string {
   return `PKR ${Math.round(value).toLocaleString("en-GB")}`;
 }
 
-export function formatMoney(currency: "GBP" | "EUR", value: number): string {
-  const symbol = currency === "GBP" ? "£" : "€";
-  return `${symbol}${Math.round(value).toLocaleString("en-GB")}`;
+export function formatMoney(currency: FundsView["currency"], value: number): string {
+  const symbols: Record<FundsView["currency"], string> = {
+    GBP: "£",
+    EUR: "€",
+    CAD: "CA$",
+    USD: "US$",
+    AUD: "A$",
+    AED: "AED ",
+  };
+  return `${symbols[currency]}${Math.round(value).toLocaleString("en-GB")}`;
 }
 
 export function destinationName(destination: Destination, lang: "en" | "ur"): string {
-  const names = {
-    "uk-student": { en: "UK Student visa", ur: "برطانیہ کی طالب علم ویزا" },
-    "uk-visitor": { en: "UK Visitor visa", ur: "برطانیہ کی وزیٹر ویزا" },
-    schengen: { en: "Schengen short-stay visa", ur: "شینگن مختصر قیام ویزا" },
-  } as const;
-  return names[destination][lang];
+  const names: Record<Destination, { en: string; ur: string }> = {
+    "uk-student": { en: "UK Student visa", ur: "برطانیہ کا طالب علم ویزا" },
+    "uk-visitor": { en: "UK Visitor visa", ur: "برطانیہ کا وزیٹر ویزا" },
+    schengen: { en: "Schengen / Europe visa", ur: "شینگن / یورپ ویزا" },
+    canada: { en: "Canada visa", ur: "کینیڈا ویزا" },
+    usa: { en: "USA visa", ur: "امریکہ ویزا" },
+    australia: { en: "Australia visa", ur: "آسٹریلیا ویزا" },
+    "uae-gulf": { en: "UAE / Gulf visa", ur: "یو اے ای / خلیج ویزا" },
+    other: { en: "Other country visa", ur: "دیگر ملک کا ویزا" },
+  };
+  return names[destination]?.[lang] ?? destination;
 }
 
 export function passportOf(file: VisaFile): string {

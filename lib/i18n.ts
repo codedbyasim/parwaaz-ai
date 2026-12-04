@@ -5,6 +5,10 @@ export interface Copy {
   eyebrow: string;
   heroTitle: string;
   heroBody: string;
+  heroSubtitle: string;
+  globalBadge: string;
+  globalShowcaseTitle: string;
+  globalShowcaseBody: string;
   notAdvice: string;
   fictional: string;
   fatimaTitle: string;
@@ -29,6 +33,9 @@ export interface Copy {
   tool3: string;
   tool4: string;
   statusTitle: string;
+  statusLive: string;
+  statusVoice: string;
+  statusDb: string;
   geminiOn: string;
   geminiExpress: string;
   geminiVertex: string;
@@ -54,8 +61,11 @@ export interface Copy {
   langUr: string;
   contrast: string;
   textSize: string;
+  textMenu: string;
+  largerTextBtn: string;
   playUrdu: string;
   stopAudio: string;
+  loadingAudio: string;
   letterTitle: string;
   letterNote: string;
   checklistTitle: string;
@@ -107,6 +117,10 @@ export interface Copy {
   retentionNote: string;
   deleteAudit: string;
   confirmDelete: string;
+  cancelDelete: string;
+  clearHistory: string;
+  confirmClearHistory: string;
+  uploadConsent: string;
   downloadReport: string;
   behindTitle: string;
   estimateTitle: string;
@@ -125,13 +139,18 @@ export interface Copy {
   stepNow: string;
   stepDone: string;
   recovery: string;
+  tryAgain: string;
+  backToPapers: string;
   filesNotStored: string;
   tooMany: string;
   tooBig: string;
+  totalTooBig: string;
   badType: string;
   anotherFile: string;
   escapeHint: string;
   clearFiles: string;
+  removeFile: string;
+  totalSizeLabel: string;
   startCta: string;
   startRoman: string;
   stepCountry: string;
@@ -139,8 +158,21 @@ export interface Copy {
   stepResult: string;
   countryTitle: string;
   countryUkStudent: string;
+  countryUkStudentSub: string;
   countryUkVisit: string;
+  countryUkVisitSub: string;
   countryFrance: string;
+  countryFranceSub: string;
+  countryCanada: string;
+  countryCanadaSub: string;
+  countryUsa: string;
+  countryUsaSub: string;
+  countryAustralia: string;
+  countryAustraliaSub: string;
+  countryUaeGulf: string;
+  countryUaeGulfSub: string;
+  countryOther: string;
+  countryOtherSub: string;
   nextStep: string;
   photoCta: string;
   pdfCta: string;
@@ -156,6 +188,7 @@ export interface Copy {
   faq3a: string;
   suniye: string;
   shareWhatsApp: string;
+  privateShareNote: string;
   nextWhat: string;
   tileKami: string;
   tileNaam: string;
@@ -166,16 +199,26 @@ export interface Copy {
   techDetails: string;
   backStep: string;
   cnicSample: string;
+  voiceCloudShort: string;
+  voiceBrowserShort: string;
+  resultLangTitle: string;
+  resultLangHint: string;
 }
 
 const en: Copy = {
   skip: "Skip to content",
   brand: "Parwaaz",
-  tagline: "Visa file audit",
+  tagline: "Global visa file audit",
   eyebrow: "GDG DevFest Buildathon 2026 · Agents of Change",
   heroTitle: "Check the visa file before you pay the fee.",
   heroBody:
     "In Pakistan the file is still a pile on the kitchen table: bank pages, a CNIC, an NOC, sometimes a refusal. The fee is paid. Then the refusal names the thing nobody caught.",
+  heroSubtitle:
+    "Study, visit, work, or family — audit your UK, Europe, Canada, USA, Australia, UAE/Gulf, or any visa packet from Pakistan before you pay the embassy fee.",
+  globalBadge: "Pakistan -> Worldwide Visas",
+  globalShowcaseTitle: "Built for every Pakistani going abroad",
+  globalShowcaseBody:
+    "Whether it is a university CAS in the UK, a Schengen holiday, study or work in Canada, the USA, Australia, or the Gulf — Parwaaz catches late deposits, name slips, and unanswered refusals before you file.",
   notAdvice:
     "Not legal advice, and not a decision by UKVI or any embassy. Sample people are fictional. Do not upload a real CNIC to a public demo.",
   fictional: "Fictional sample",
@@ -191,7 +234,7 @@ const en: Copy = {
   downloadPdfs: "Download the PDFs",
   uploadTitle: "Or upload a packet",
   uploadBody:
-    "PDF, JPEG, PNG, or WebP. Up to 6 files, 4 MB each. A real bank PDF needs the server key. The practice files below do not.",
+    "PDF, JPEG, PNG, or WebP. Up to 6 files, 4 MB total. A real bank PDF needs the server key. The practice files below do not.",
   uploadButton: "Audit these files",
   uploadHint: "Bank statement, CNIC, NOC, tax return, refusal letter.",
   howTitle: "What happens to the file",
@@ -201,9 +244,12 @@ const en: Copy = {
   toolsTitle: "The tools",
   tool1: "Parked money: the lowest balance across 28 days, not the closing number.",
   tool2: "Names and ID numbers. A one-digit slip still fails.",
-  tool3: "Funds against the UK student rule, or the France daily amount.",
+  tool3: "Funds against your destination's subsistence and maintenance rule.",
   tool4: "An old refusal, mapped to the paragraph you still have to answer.",
   statusTitle: "What this server can reach",
+  statusLive: "AI Reader",
+  statusVoice: "Urdu Voice",
+  statusDb: "Storage",
   geminiOn: "Gemini API connected",
   geminiExpress: "Vertex AI express mode connected",
   geminiVertex: "Vertex AI connected",
@@ -229,8 +275,11 @@ const en: Copy = {
   langUr: "اردو",
   contrast: "Contrast",
   textSize: "Larger",
+  textMenu: "Aa",
+  largerTextBtn: "A+",
   playUrdu: "Play the Urdu briefing",
   stopAudio: "Stop audio",
+  loadingAudio: "Loading voice...",
   letterTitle: "Draft cover letter",
   letterNote: "The letter is in English, for the embassy. Read it. Do not send a fact you cannot prove.",
   checklistTitle: "Before you apply",
@@ -251,7 +300,7 @@ const en: Copy = {
   closing: "Closing balance",
   required: "Amount the rule asks for",
   footer:
-    "Parwaaz AI · a DevFest Buildathon 2026 entry. Built for applicants and the parents who help them. Confirm every rule on gov.uk or the consulate site the day you apply.",
+    "Parwaaz AI · built for Pakistani applicants and the parents who help them going anywhere in the world. Not legal advice, not a visa agent, and not an Overseas Employment Promoter (OEP) under Pakistan's Emigration Ordinance 1979. Confirm rules on official embassy sites and verify work visas/OEPs at beoe.gov.pk.",
   opening: "Opening the file",
   checkedOn: "Checked as of",
   bandNotReady: "Not ready to file",
@@ -287,6 +336,11 @@ const en: Copy = {
   retentionNote: "Saved for 7 days, then deleted.",
   deleteAudit: "Delete this reading",
   confirmDelete: "Yes, delete it",
+  cancelDelete: "Cancel",
+  clearHistory: "Clear all readings",
+  confirmClearHistory: "Yes, clear all",
+  uploadConsent:
+    "Upload only your own papers or those you have permission to check. Pages are sent to Google Cloud AI solely for this reading and are not stored.",
   downloadReport: "Download the PDF report",
   behindTitle: "Behind the scenes",
   estimateTitle: "Time and money, as an estimate",
@@ -305,22 +359,40 @@ const en: Copy = {
   stepNow: "Happening now",
   stepDone: "Done",
   recovery: "Change the papers and check again, or open Fatima's practice file.",
+  tryAgain: "Try again",
+  backToPapers: "Back to papers",
   filesNotStored: "Papers are not stored",
   tooMany: "Six files at a time. Remove the extra one and choose again.",
   tooBig: "is over 4 MB. Photograph the page or make a smaller PDF.",
+  totalTooBig: "Total size exceeds 4 MB. Remove a file or use smaller photos or PDFs.",
   badType: "is not a PDF, JPEG, PNG, or WebP.",
   anotherFile: "Check another file",
   escapeHint: "Escape stops the check.",
-  clearFiles: "Clear the papers",
+  clearFiles: "Clear all",
+  removeFile: "Remove file",
+  totalSizeLabel: "Total size",
   startCta: "Check the file",
   startRoman: "File check karein",
   stepCountry: "Country",
   stepPapers: "Papers",
   stepResult: "Result",
-  countryTitle: "Which country is this file for?",
-  countryUkStudent: "UK study",
-  countryUkVisit: "UK visit",
-  countryFrance: "France",
+  countryTitle: "Where are you travelling from Pakistan?",
+  countryUkStudent: "UK Study",
+  countryUkStudentSub: "Student & CAS",
+  countryUkVisit: "UK Visit",
+  countryUkVisitSub: "Family, tourism & business",
+  countryFrance: "Europe / Schengen",
+  countryFranceSub: "29 Schengen countries",
+  countryCanada: "Canada",
+  countryCanadaSub: "Study, visit & work",
+  countryUsa: "United States",
+  countryUsaSub: "F-1, B1/B2 & work",
+  countryAustralia: "Australia",
+  countryAustraliaSub: "Student, visit & skilled",
+  countryUaeGulf: "UAE & Gulf",
+  countryUaeGulfSub: "Work, family & visit",
+  countryOther: "Other Country",
+  countryOtherSub: "Any destination abroad",
   nextStep: "Next",
   photoCta: "Take a photo",
   pdfCta: "Add a PDF",
@@ -333,29 +405,42 @@ const en: Copy = {
   faq2q: "What should I photograph?",
   faq2a: "Bank pages, CNIC, NOC, and any old refusal. One clear photo each.",
   faq3q: "Is this the embassy's decision?",
-  faq3a: "No. This is a check before you pay the fee. The embassy decides.",
+  faq3a:
+    "No. Parwaaz AI is a reading aid, not legal advice, a visa consultant, or a licensed Overseas Employment Promoter (OEP) under Pakistan's Emigration Ordinance 1979. The embassy decides; verify work visas and promoters at beoe.gov.pk.",
   suniye: "Listen",
   shareWhatsApp: "Send on WhatsApp",
+  privateShareNote: "Private check — link stays on this device only.",
   nextWhat: "What to do next",
   tileKami: "Money short",
   tileNaam: "Name differs",
   tileInkar: "Old refusal",
   tileTheek: "What to fix",
   homeLead: "Check the file before you pay the fee.",
-  homeStory: "At the kitchen table, a late deposit, a different name, or an old refusal is easy to miss.",
+  homeStory:
+    "At the kitchen table in Pakistan, a late deposit, a different name on the NOC, or an old refusal is easy to miss — no matter which country you apply to.",
   techDetails: "Technical details",
   backStep: "Back",
   cnicSample: "35202-1234567-1",
+  voiceCloudShort: "Cloud TTS",
+  voiceBrowserShort: "Browser",
+  resultLangTitle: "Choose report language",
+  resultLangHint: "Results, family briefing, and voice audio will open in this language.",
 };
 
 const ur: Copy = {
   skip: "مواد پر جائیں",
   brand: "پرواز",
-  tagline: "ویزا فائل کا جائزہ",
+  tagline: "عالمی ویزا فائل کا جائزہ",
   eyebrow: "جی ڈی جی ڈیو فیسٹ 2026 · ایجنٹس آف چینج",
   heroTitle: "فیس دینے سے پہلے فائل چیک کر لیں۔",
   heroBody:
     "پاکستان میں فائل اب بھی میز پر کاغذات کا ڈھیر ہوتی ہے۔ فیس دے دی جاتی ہے۔ پھر انکار اس بات کا نام لیتا ہے جو کوئی نہ دیکھ سکا۔",
+  heroSubtitle:
+    "پڑھائی، سیاحت، ملازمت یا خاندان — فیس جمع کرانے سے پہلے برطانیہ، یورپ، کینیڈا، امریکہ، آسٹریلیا، یو اے ای یا کسی بھی ملک کی ویزا فائل چیک کریں۔",
+  globalBadge: "پاکستان سے دنیا بھر کے ویزا",
+  globalShowcaseTitle: "بیرونِ ملک جانے والے ہر پاکستانی کے لیے",
+  globalShowcaseBody:
+    "چاہے برطانیہ کی یونیورسٹی ہو، شینگن کا سفر ہو، یا کینیڈا، امریکہ، آسٹریلیا اور خلیج میں پڑھائی یا ملازمت — پرواز تاخیر سے جمع رقم، نام کی غلطی اور پرانے انکار کو پہلے پکڑ لیتا ہے۔",
   notAdvice:
     "یہ قانونی مشورہ نہیں، اور نہ یو کے وی آئی یا کسی سفارت خانے کا فیصلہ ہے۔ نمونے کے لوگ فرضی ہیں۔ عوامی ڈیمو پر اصل شناختی کارڈ نہ لگائیں۔",
   fictional: "فرضی نمونہ",
@@ -370,7 +455,7 @@ const ur: Copy = {
   downloadPdfs: "پی ڈی ایف ڈاؤن لوڈ کریں",
   uploadTitle: "یا اپنی فائل لگائیں",
   uploadBody:
-    "پی ڈی ایف، جے پی ای جی، پی این جی، یا ویب پی۔ چھ فائلیں، ہر ایک چار ایم بی۔ اصلی بینک پی ڈی ایف کے لیے سرور کی کنجی چاہیے۔ نیچے کی مشق فائلوں کے لیے نہیں۔",
+    "پی ڈی ایف، جے پی ای جی، پی این جی، یا ویب پی۔ زیادہ سے زیادہ چھ فائلیں، کل چار ایم بی۔ اصلی بینک پی ڈی ایف کے لیے سرور کی کنجی چاہیے۔",
   uploadButton: "ان فائلوں کا جائزہ لیں",
   uploadHint: "بینک اسٹیٹمنٹ، شناختی کارڈ، این او سی، ٹیکس، انکار کا خط۔",
   howTitle: "فائل کے ساتھ کیا ہوتا ہے",
@@ -380,9 +465,12 @@ const ur: Copy = {
   toolsTitle: "ٹولز",
   tool1: "دیر سے آئی رقم: 28 دن کی کم ترین رقم، آخری بیلنس نہیں۔",
   tool2: "نام اور شناختی نمبر۔ ایک ہندسے کا فرق بھی ناکام ہے۔",
-  tool3: "رقم بمقابلہ برطانیہ یا فرانس کا قاعدہ۔",
+  tool3: "آپ کے منتخب ملک کے مالی قاعدے بمقابلہ دستیاب رقم۔",
   tool4: "پرانا انکار، اور وہ پیراگراف جس کا جواب اب بھی چاہیے۔",
   statusTitle: "یہ سرور کس سے جڑا ہے",
+  statusLive: "اے آئی قاری",
+  statusVoice: "اردو آواز",
+  statusDb: "محفوظ ریکارڈ",
   geminiOn: "جیمنائی اے پی آئی جڑی ہے",
   geminiExpress: "ورٹیکس ایکسپریس موڈ جڑا ہے",
   geminiVertex: "ورٹیکس اے آئی جڑی ہے",
@@ -406,10 +494,13 @@ const ur: Copy = {
   failed: "جائزہ رک گیا۔",
   langEn: "English",
   langUr: "اردو",
-  contrast: "امتیاز",
+  contrast: "تیز کنٹراسٹ",
   textSize: "بڑا",
+  textMenu: "تحریر",
+  largerTextBtn: "بڑا متن",
   playUrdu: "اردو بریفنگ سنیں",
   stopAudio: "آواز روکیں",
+  loadingAudio: "آواز تیار ہو رہی ہے...",
   letterTitle: "کور لیٹر کا مسودہ",
   letterNote: "خط انگریزی میں ہے، سفارت خانے کے لیے۔ پڑھ لیں۔ جو بات ثابت نہ کر سکیں وہ نہ بھیجیں۔",
   checklistTitle: "درخواست سے پہلے",
@@ -430,7 +521,7 @@ const ur: Copy = {
   closing: "آخری بیلنس",
   required: "قاعدے کی مطلوبہ رقم",
   footer:
-    "پرواز اے آئی · ڈیو فیسٹ بلڈاتھون 2026۔ درخواست گزاروں اور ان کے والدین کے لیے۔ جس دن درخواست دیں، قاعدہ gov.uk یا قونصل خانے کی ویب سائٹ پر دوبارہ دیکھ لیں۔",
+    "پرواز اے آئی · دنیا بھر جانے والے پاکستانی درخواست گزاروں اور ان کے والدین کے لیے۔ یہ قانونی مشورہ، ویزا ایجنٹ، یا پاکستان کے ایمیگریشن آرڈیننس 1979 کے تحت لائسنس یافتہ او ای پی (OEP) نہیں۔ جس دن درخواست دیں، متعلقہ سفارت خانے اور ملازمت کے ویزا/ایجنٹ کی تصدیق beoe.gov.pk پر ضرور کریں۔",
   opening: "فائل کھل رہی ہے",
   checkedOn: "جائزے کی تاریخ",
   bandNotReady: "ابھی جمع نہ کریں",
@@ -462,10 +553,15 @@ const ur: Copy = {
     "آپ وہی کاغذات دیتے ہیں۔ قاری پی ڈی ایف یا تصویر دیکھتا ہے۔ حساب وہ نہیں بدلتا۔ رقم، نام، قاعدہ، اور پرانا انکار مقررہ جانچیں ہیں۔ پھر مشیر اسکور، حل، انگریزی خط، اور سادہ اردو لکھتا ہے۔",
   pipelineTitle: "ایجنٹ کیسے کام کرتے ہیں",
   privacy:
-    "کاغذ صرف اس چیک کے لیے میموری میں رہتے ہیں۔ پی ڈی ایف محفوظ نہیں ہوتی۔ شناختی کارڈ کا نمبر چھپا کر رکھا جاتا ہے۔ سات دن بعد پڑھائی مٹ جاتی ہے۔ آپ ابھی بھی مٹا سکتے ہیں۔",
-  retentionNote: "سات دن، پھر حذف۔",
-  deleteAudit: "یہ پڑھائی مٹائیں",
+    "کاغذ صرف اس چیک کے لیے میموری میں رہتے ہیں۔ پی ڈی ایف محفوظ نہیں ہوتی۔ شناختی کارڈ کا نمبر چھپا کر رکھا جاتا ہے۔ سات دن بعد جائزہ مٹ جاتا ہے۔ آپ ابھی بھی مٹا سکتے ہیں۔",
+  retentionNote: "جائزہ سات دن محفوظ، پھر حذف۔",
+  deleteAudit: "یہ جائزہ مٹائیں",
   confirmDelete: "ہاں، مٹا دیں",
+  cancelDelete: "منسوخ کریں",
+  clearHistory: "تمام جائزے مٹائیں",
+  confirmClearHistory: "ہاں، سب مٹا دیں",
+  uploadConsent:
+    "صرف اپنے کاغذات یا جن کی اجازت ہو وہی لگائیں۔ صفحات صرف اس چیک کے لیے گوگل کلاؤڈ اے آئی کو بھیجے جاتے ہیں اور محفوظ نہیں کیے جاتے۔",
   downloadReport: "پی ڈی ایف رپورٹ ڈاؤن لوڈ کریں",
   behindTitle: "پردے کے پیچھے",
   estimateTitle: "وقت اور رقم، اندازہ",
@@ -478,28 +574,46 @@ const ur: Copy = {
   usageBody: "اس سرور پر ورٹیکس کالوں کے ٹوکن۔ نام اور دستاویز نہیں۔",
   usageEmpty: "ابھی کوئی ماڈل کال درج نہیں۔",
   cancelCheck: "یہ چیک روکیں",
-  stopped: "رک گیا۔ کاغذ اب بھی چنے ہوئے ہیں۔ اگر پڑھائی محفوظ ہو چکی ہو تو جائزوں میں ہوگی۔",
+  stopped: "رک گیا۔ کاغذ اب بھی چنے ہوئے ہیں۔ اگر جائزہ محفوظ ہو چکا ہو تو جائزوں میں ہوگا۔",
   sending: "کاغذ بھیجے جا رہے ہیں",
   stepWait: "انتظار",
   stepNow: "ابھی ہو رہا ہے",
   stepDone: "ہو گیا",
   recovery: "کاغذ بدل کر دوبارہ چیک کریں، یا فاطمہ کی مشق فائل کھولیں۔",
+  tryAgain: "دوبارہ کوشش کریں",
+  backToPapers: "کاغذات پر واپس جائیں",
   filesNotStored: "کاغذ محفوظ نہیں ہوتے",
   tooMany: "ایک وقت میں چھ فائلیں۔ اضافی ہٹا کر دوبارہ چنیں۔",
   tooBig: "چار ایم بی سے بڑی ہے۔ صفحے کی تصویر لیں یا چھوٹی پی ڈی ایف بنائیں۔",
+  totalTooBig: "کل حجم چار ایم بی سے زیادہ ہے۔ کوئی فائل ہٹائیں یا چھوٹی تصویر/پی ڈی ایف لگائیں۔",
   badType: "پی ڈی ایف، جے پی ای جی، پی این جی، یا ویب پی نہیں۔",
   anotherFile: "دوسری فائل چیک کریں",
   escapeHint: "Escape چیک روک دیتا ہے۔",
-  clearFiles: "کاغذ ہٹا دیں",
+  clearFiles: "سب ہٹا دیں",
+  removeFile: "فائل ہٹائیں",
+  totalSizeLabel: "کل حجم",
   startCta: "فائل چیک کریں",
   startRoman: "File check karein",
   stepCountry: "ملک",
   stepPapers: "کاغذ",
   stepResult: "نتیجہ",
-  countryTitle: "یہ فائل کس ملک کے لیے ہے؟",
+  countryTitle: "پاکستان سے کس ملک جا رہے ہیں؟",
   countryUkStudent: "برطانیہ پڑھائی",
+  countryUkStudentSub: "طالب علم اور سی اے ایس",
   countryUkVisit: "برطانیہ زیارت",
-  countryFrance: "فرانس",
+  countryUkVisitSub: "سیاحت، خاندان اور کاروبار",
+  countryFrance: "یورپ / شینگن",
+  countryFranceSub: "29 شینگن ممالک",
+  countryCanada: "کینیڈا",
+  countryCanadaSub: "پڑھائی، سیاحت اور ملازمت",
+  countryUsa: "امریکہ",
+  countryUsaSub: "اسٹوڈنٹ، وزیٹر اور ملازمت",
+  countryAustralia: "آسٹریلیا",
+  countryAustraliaSub: "پڑھائی، سیاحت اور ہنر مند",
+  countryUaeGulf: "یو اے ای اور خلیج",
+  countryUaeGulfSub: "ملازمت، خاندان اور زیارت",
+  countryOther: "کوئی اور ملک",
+  countryOtherSub: "دنیا کا کوئی بھی ملک",
   nextStep: "آگے",
   photoCta: "تصویر لیں",
   pdfCta: "پی ڈی ایف لگائیں",
@@ -512,19 +626,26 @@ const ur: Copy = {
   faq2q: "کس چیز کی تصویر لوں؟",
   faq2a: "بینک کے صفحات، شناختی کارڈ، این او سی، اور پرانا انکار۔ ہر ایک کی صاف تصویر۔",
   faq3q: "کیا یہ سفارت خانے کا فیصلہ ہے؟",
-  faq3a: "نہیں۔ یہ فیس سے پہلے کا چیک ہے۔ فیصلہ سفارت خانہ کرے گا۔",
+  faq3a:
+    "نہیں۔ پرواز اے آئی صرف پڑھنے کی مدد ہے؛ یہ قانونی مشورہ، ویزا کنسلٹنٹ، یا پاکستان کے ایمیگریشن آرڈیننس 1979 کے تحت او ای پی (OEP) نہیں۔ فیصلہ سفارت خانہ کرے گا، اور ملازمت کے ویزا یا پروموٹر کی تصدیق beoe.gov.pk پر کریں۔",
   suniye: "سنیے",
   shareWhatsApp: "واٹس ایپ پر بھیجیں",
+  privateShareNote: "نجی جائزہ — لنک صرف اس ڈیوائس پر محفوظ ہے۔",
   nextWhat: "آگے کیا کرنا ہے",
   tileKami: "رقم کم",
   tileNaam: "نام مختلف",
   tileInkar: "پرانا انکار",
   tileTheek: "ٹھیک کریں",
   homeLead: "فیس سے پہلے فائل چیک کریں۔",
-  homeStory: "میز پر دیر سے آئی رقم، الگ نام، یا پرانا انکار نظر سے چھوٹ جاتا ہے۔",
+  homeStory:
+    "گھر کی میز پر دیر سے آئی رقم، این او سی پر الگ نام، یا پرانا انکار نظر سے چھوٹ جاتا ہے — چاہے کسی بھی ملک کا ویزا ہو۔",
   techDetails: "تکنیکی تفصیل",
   backStep: "واپس",
   cnicSample: "35202-1234567-1",
+  voiceCloudShort: "کلاؤڈ آواز",
+  voiceBrowserShort: "براؤزر",
+  resultLangTitle: "رپورٹ کی زبان چنیں",
+  resultLangHint: "نتیجہ، گھر والوں کا خلاصہ اور آواز اسی زبان میں کھلیں گے۔",
 };
 
 export const copy = { en, ur };

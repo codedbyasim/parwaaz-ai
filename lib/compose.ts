@@ -42,9 +42,10 @@ export function englishSummary(file: VisaFile, score: number, findings: Finding[
     lines.push(
       `${issues.length} issue${issues.length === 1 ? "" : "s"} should be fixed before this file is submitted.`,
     );
-    for (const issue of issues.slice(0, 4)) {
+    for (const issue of issues.slice(0, 5)) {
       lines.push(`${issue.titleEn}. ${issue.detailEn}`);
     }
+    lines.push(`Next steps: ${issues.slice(0, 3).map((issue) => issue.fixEn).join(" ")}`);
   }
   lines.push("This is not legal advice. A caseworker decides the application.");
   return lines.join("\n\n");
@@ -80,7 +81,21 @@ export function coverLetter(file: VisaFile, findings: Finding[], tools: ToolBund
   lines.push("");
   if (file.destination === "schengen") {
     lines.push("Visa Officer");
-    lines.push("Consulate General of France");
+    lines.push("Consulate / Schengen Mission");
+  } else if (file.destination === "canada") {
+    lines.push("Visa Officer");
+    lines.push("Immigration, Refugees and Citizenship Canada");
+  } else if (file.destination === "usa") {
+    lines.push("Consular Officer");
+    lines.push("U.S. Embassy");
+  } else if (file.destination === "australia") {
+    lines.push("Visa Officer");
+    lines.push("Department of Home Affairs");
+  } else if (file.destination === "uae-gulf") {
+    lines.push("Visa Officer");
+    lines.push("Visa Section, UAE / Gulf Mission");
+  } else if (file.destination === "other") {
+    lines.push("Visa Officer");
   } else {
     lines.push("Entry Clearance Officer");
     lines.push("UK Visas and Immigration");
@@ -99,6 +114,30 @@ export function coverLetter(file: VisaFile, findings: Finding[], tools: ToolBund
   } else if (file.destination === "schengen") {
     lines.push(
       `I am applying for a short-stay visa. ${file.purpose} I live in Pakistan and I am setting out the funds and the purpose in one place.`,
+    );
+  } else if (file.destination === "canada") {
+    lines.push(
+      file.course || file.institution
+        ? `I am applying for a Canadian study permit for ${file.course ?? "my course"} at ${file.institution ?? "my institution"}. ${file.purpose} I am setting out my financial documents and supporting records clearly in one place.`
+        : `I am applying for a Canadian temporary resident visa. ${file.purpose} I live in Pakistan and I am setting out my ties, purpose, and funds in one place.`,
+    );
+  } else if (file.destination === "usa") {
+    lines.push(
+      `I am applying for a U.S. nonimmigrant visa. ${file.purpose} I reside in Pakistan and am enclosing my financial and employment records to document my ties and travel funding.`,
+    );
+  } else if (file.destination === "australia") {
+    lines.push(
+      file.course || file.institution
+        ? `I am applying for an Australian student visa for ${file.course ?? "my course"} at ${file.institution ?? "my institution"}. ${file.purpose} My financial capacity records are enclosed.`
+        : `I am applying for an Australian visitor visa. ${file.purpose} I live in Pakistan and am setting out my itinerary, ties, and seasoned funds in one place.`,
+    );
+  } else if (file.destination === "uae-gulf") {
+    lines.push(
+      `I am applying for a UAE / Gulf visit visa. ${file.purpose} I am enclosing my identity, travel, and bank records to document the funding for my stay.`,
+    );
+  } else if (file.destination === "other") {
+    lines.push(
+      `I am applying for a visa for ${file.destinationDetail}. The purpose is: ${file.purpose} I am enclosing my identity and financial records for your review.`,
     );
   } else {
     lines.push(
@@ -119,17 +158,23 @@ export function coverLetter(file: VisaFile, findings: Finding[], tools: ToolBund
 
   if (funds && file.bank) {
     const unit = funds.currency;
-    lines.push(
-      `On the rules this draft is using, the amount to show is ${formatMoney(unit, funds.required)}. ${funds.ruleEn} My statement runs from ${formatLong(file.bank.periodStart)} to ${formatLong(file.bank.periodEnd)}. The closing balance is ${formatPkr(file.bank.closingBalancePkr)}, about ${formatMoney(unit, funds.closingForeign)} at an illustrative rate of ${funds.fxLabel}. The lowest balance in the 28-day window is ${formatPkr(funds.seasonedPkr)}, about ${formatMoney(unit, funds.seasonedForeign)}.`,
-    );
-    if (funds.shortfallForeign > 0) {
+    if (funds.partial && funds.required === 0) {
       lines.push(
-        `That seasoned balance is short by about ${formatMoney(unit, funds.shortfallForeign)}. I will not ask you to treat the closing balance as if it had been held for 28 days. I will apply when the required amount has been in the account for 28 consecutive days, or when a receipt has reduced what I still owe.`,
+        `My statement runs from ${formatLong(file.bank.periodStart)} to ${formatLong(file.bank.periodEnd)}. The closing balance is ${formatPkr(file.bank.closingBalancePkr)}, about ${formatMoney(unit, funds.closingForeign)} at an illustrative rate of ${funds.fxLabel}. The lowest balance in the 28-day window is ${formatPkr(funds.seasonedPkr)}, about ${formatMoney(unit, funds.seasonedForeign)}. I will confirm the trip duration and applicable financial requirement on the day I apply.`,
       );
     } else {
       lines.push(
-        "The lowest balance in the window covers the reference amount I have used here. I will confirm the exchange rate on the day I apply.",
+        `On the rules this draft is using, the amount to show is ${formatMoney(unit, funds.required)}. ${funds.ruleEn} My statement runs from ${formatLong(file.bank.periodStart)} to ${formatLong(file.bank.periodEnd)}. The closing balance is ${formatPkr(file.bank.closingBalancePkr)}, about ${formatMoney(unit, funds.closingForeign)} at an illustrative rate of ${funds.fxLabel}. The lowest balance in the 28-day window is ${formatPkr(funds.seasonedPkr)}, about ${formatMoney(unit, funds.seasonedForeign)}.`,
       );
+      if (funds.shortfallForeign > 0) {
+        lines.push(
+          `That seasoned balance is short by about ${formatMoney(unit, funds.shortfallForeign)}. I will not ask you to treat the closing balance as if it had been held for 28 days. I will apply when the required amount has been in the account for 28 consecutive days, or when a receipt has reduced what I still owe.`,
+        );
+      } else {
+        lines.push(
+          "The lowest balance in the window covers the reference amount I have used here. I will confirm the exchange rate on the day I apply.",
+        );
+      }
     }
     lines.push("");
   }
@@ -196,9 +241,13 @@ function acceptEnglish(text: string | undefined, file: VisaFile, findings: Findi
   return text.trim();
 }
 
-function acceptUrdu(text: string | undefined): string | null {
+function acceptUrdu(text: string | undefined, findings: Finding[] = []): string | null {
   if (!text || text.trim().length < 40) return null;
   if (!/[\u0600-\u06FF]/.test(text)) return null;
+  const hasSerious = findings.some((finding) => finding.severity === "critical" || finding.severity === "major");
+  if (hasSerious && /(کوئی\s*(بڑا\s*)?مسئلہ\s*نہیں|فائل\s*(مکمل\s*)?تیار\s*ہے|سب\s*ٹھیک\s*ہے)/u.test(text)) {
+    return null;
+  }
   return text.trim();
 }
 
@@ -248,7 +297,7 @@ export function buildAudit(args: {
       acceptEnglish(args.prose?.summaryEn, args.file, args.tools.findings) ??
       englishSummary(args.file, score, args.tools.findings),
     summaryUr:
-      acceptUrdu(args.prose?.summaryUr) ?? urduSummary(args.file, score, args.tools.findings),
+      acceptUrdu(args.prose?.summaryUr, args.tools.findings) ?? urduSummary(args.file, score, args.tools.findings),
     coverLetter:
       acceptLetter(args.prose?.coverLetter, args.file, args.tools) ??
       coverLetter(args.file, args.tools.findings, args.tools, args.asOf),

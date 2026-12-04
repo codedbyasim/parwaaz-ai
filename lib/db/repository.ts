@@ -65,11 +65,13 @@ type Driver = {
   getAudit: (id: string) => Promise<AuditRow | null>;
   listAudits: (ownerHash: string, limit: number) => Promise<AuditRow[]>;
   deleteAudit: (id: string, ownerHash: string) => Promise<boolean>;
+  clearOwnerAudits: (ownerHash: string) => Promise<number>;
   insertUsage: (rows: UsageRow[]) => Promise<void>;
   usageFor: (auditId: string) => Promise<{ id: string; agent: string; totalTokens: number }[]>;
   usageTotals: () => Promise<UsageTotal[]>;
   purge: (cutoffIso: string) => Promise<void>;
   rate: (id: string, limit: number, windowMs: number) => Promise<boolean>;
+  close: () => void | Promise<void>;
 };
 
 type UsageRow = {
@@ -95,6 +97,7 @@ export type UsageTotal = {
 
 const globalStore = globalThis as unknown as {
   parwaazDriver?: Promise<Driver>;
+  parwaazClose?: () => void | Promise<void>;
   parwaazSchemaReady?: boolean;
   parwaazPurgedAt?: number;
 };
@@ -112,25 +115,23 @@ async function postgresDriver(url: string): Promise<Driver> {
     ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : "require",
   });
   if (!globalStore.parwaazSchemaReady) {
-    const reserved = await client.reserve();
     try {
-      await reserved`SELECT pg_advisory_lock(842150451)`;
-      try {
-        await reserved.unsafe(CREATE_AUDITS);
-        await reserved.unsafe(CREATE_USAGE);
-        await reserved.unsafe(CREATE_RATES);
-        await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
-        await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
-        await reserved`ALTER TABLE audits ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'ready'`;
-        await reserved`ALTER TABLE usage_events ALTER COLUMN id TYPE text`;
-        await reserved`ALTER TABLE usage_events ALTER COLUMN audit_id TYPE text`;
-      } finally {
-        await reserved`SELECT pg_advisory_unlock(842150451)`;
-      }
-    } finally {
-      reserved.release();
+      await client.begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(842150451)`;
+        await tx.unsafe(CREATE_AUDITS);
+        await tx.unsafe(CREATE_USAGE);
+        await tx.unsafe(CREATE_RATES);
+        await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS owner_hash text NOT NULL DEFAULT ''`;
+        await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private'`;
+        await tx`ALTER TABLE audits ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'ready'`;
+        await tx`ALTER TABLE usage_events ALTER COLUMN id TYPE text`;
+        await tx`ALTER TABLE usage_events ALTER COLUMN audit_id TYPE text`;
+      });
+      globalStore.parwaazSchemaReady = true;
+    } catch (error) {
+      await client.end({ timeout: 1 }).catch(() => undefined);
+      throw error;
     }
-    globalStore.parwaazSchemaReady = true;
   }
   const db = drizzle(client, { schema: { audits, usageEvents } });
   return {
@@ -166,6 +167,16 @@ async function postgresDriver(url: string): Promise<Driver> {
       await db.delete(audits).where(sql`${audits.id} = ${id} AND ${audits.ownerHash} = ${ownerHash}`);
       return true;
     },
+    async clearOwnerAudits(ownerHash) {
+      const owned = await db
+        .select({ id: audits.id })
+        .from(audits)
+        .where(eq(audits.ownerHash, ownerHash));
+      if (!owned.length) return 0;
+      await client`DELETE FROM usage_events WHERE audit_id IN (SELECT id FROM audits WHERE owner_hash = ${ownerHash})`;
+      await db.delete(audits).where(eq(audits.ownerHash, ownerHash));
+      return owned.length;
+    },
     async insertUsage(rows) {
       if (!rows.length) return;
       await db.insert(usageEvents).values(rows);
@@ -189,9 +200,12 @@ async function postgresDriver(url: string): Promise<Driver> {
       return rows;
     },
     async purge(cutoff) {
+      await client`DELETE FROM usage_events WHERE created_at < ${cutoff} OR audit_id IN (SELECT id FROM audits WHERE created_at < ${cutoff})`;
       await db.delete(audits).where(sql`${audits.createdAt} < ${cutoff}`);
-      await db.delete(usageEvents).where(sql`${usageEvents.createdAt} < ${cutoff}`);
       await client`DELETE FROM rate_buckets WHERE reset_at < ${new Date().toISOString()}`;
+    },
+    close() {
+      return client.end({ timeout: 1 }).catch(() => undefined);
     },
     async rate(id, limit, windowMs) {
       const now = new Date();
@@ -255,6 +269,19 @@ async function sqliteDriver(): Promise<Driver> {
       await db.delete(auditsSqlite).where(sql`${auditsSqlite.id} = ${id} AND ${auditsSqlite.ownerHash} = ${ownerHash}`);
       return true;
     },
+    async clearOwnerAudits(ownerHash) {
+      const owned = await db
+        .select({ id: auditsSqlite.id })
+        .from(auditsSqlite)
+        .where(eq(auditsSqlite.ownerHash, ownerHash));
+      if (!owned.length) return 0;
+      await client.execute({
+        sql: "DELETE FROM usage_events WHERE audit_id IN (SELECT id FROM audits WHERE owner_hash = ?)",
+        args: [ownerHash],
+      });
+      await db.delete(auditsSqlite).where(eq(auditsSqlite.ownerHash, ownerHash));
+      return owned.length;
+    },
     async insertUsage(rows) {
       if (!rows.length) return;
       await db.insert(usageEventsSqlite).values(rows);
@@ -279,36 +306,52 @@ async function sqliteDriver(): Promise<Driver> {
       return rows.map((row) => ({ ...row, calls: Number(row.calls), totalTokens: Number(row.totalTokens) }));
     },
     async purge(cutoff) {
+      await client.execute({
+        sql: "DELETE FROM usage_events WHERE created_at < ? OR audit_id IN (SELECT id FROM audits WHERE created_at < ?)",
+        args: [cutoff, cutoff],
+      });
       await db.delete(auditsSqlite).where(sql`${auditsSqlite.createdAt} < ${cutoff}`);
-      await db.delete(usageEventsSqlite).where(sql`${usageEventsSqlite.createdAt} < ${cutoff}`);
       await client.execute({ sql: "DELETE FROM rate_buckets WHERE reset_at < ?", args: [new Date().toISOString()] });
+    },
+    close() {
+      client.close();
     },
     async rate(id, limit, windowMs) {
       const now = new Date();
+      const nowIso = now.toISOString();
       const reset = new Date(now.getTime() + windowMs).toISOString();
-      const existing = await client.execute({ sql: "SELECT hits, reset_at FROM rate_buckets WHERE id = ?", args: [id] });
-      const row = existing.rows[0] as { hits?: number; reset_at?: string } | undefined;
-      if (!row || String(row.reset_at) < now.toISOString()) {
-        await client.execute({
-          sql: "INSERT INTO rate_buckets (id, hits, reset_at) VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET hits = 1, reset_at = excluded.reset_at",
-          args: [id, reset],
-        });
-        return true;
-      }
-      const hits = Number(row.hits ?? 0) + 1;
-      await client.execute({ sql: "UPDATE rate_buckets SET hits = ? WHERE id = ?", args: [hits, id] });
-      return hits <= limit;
+      const result = await client.execute({
+        sql: "INSERT INTO rate_buckets (id, hits, reset_at) VALUES (?, 1, ?) ON CONFLICT(id) DO UPDATE SET hits = CASE WHEN rate_buckets.reset_at < ? THEN 1 ELSE rate_buckets.hits + 1 END, reset_at = CASE WHEN rate_buckets.reset_at < ? THEN excluded.reset_at ELSE rate_buckets.reset_at END RETURNING hits",
+        args: [id, reset, nowIso, nowIso],
+      });
+      const row = result.rows[0] as { hits?: number } | undefined;
+      return Number(row?.hits ?? 1) <= limit;
     },
   };
 }
 
 export function resetDatabaseForTests(): void {
+  void globalStore.parwaazClose?.();
+  globalStore.parwaazClose = undefined;
   globalStore.parwaazDriver = undefined;
+  globalStore.parwaazSchemaReady = undefined;
+  globalStore.parwaazPurgedAt = undefined;
 }
 
 async function driver(): Promise<Driver> {
   if (!globalStore.parwaazDriver) {
-    globalStore.parwaazDriver = process.env.DATABASE_URL ? postgresDriver(process.env.DATABASE_URL) : sqliteDriver();
+    const created = process.env.DATABASE_URL ? postgresDriver(process.env.DATABASE_URL) : sqliteDriver();
+    globalStore.parwaazDriver = created.then(
+      (resolved) => {
+        globalStore.parwaazClose = () => resolved.close();
+        return resolved;
+      },
+      (error) => {
+        globalStore.parwaazDriver = undefined;
+        globalStore.parwaazClose = undefined;
+        throw error;
+      },
+    );
   }
   const current = await globalStore.parwaazDriver;
   if (Date.now() - (globalStore.parwaazPurgedAt ?? 0) > 60_000) {
@@ -416,12 +459,17 @@ export async function deleteAudit(id: string, ownerHash: string): Promise<boolea
   return (await driver()).deleteAudit(id, ownerHash);
 }
 
+export async function clearOwnerAudits(ownerHash: string): Promise<number> {
+  if (!ownerHash) return 0;
+  return (await driver()).clearOwnerAudits(ownerHash);
+}
+
 export async function usageTotals(): Promise<UsageTotal[]> {
   return (await driver()).usageTotals();
 }
 
-export async function allowRate(action: "audit" | "tts", ip: string): Promise<boolean> {
-  const limit = action === "audit" ? 8 : 30;
+export async function allowRate(action: "audit" | "demo" | "tts", ip: string): Promise<boolean> {
+  const limit = action === "demo" ? 40 : action === "tts" ? 60 : 20;
   const hashed = createHash("sha256").update(`${action}:${ip}`).digest("hex").slice(0, 32);
   return (await driver()).rate(`${action}:${hashed}`, limit, 10 * 60 * 1000);
 }

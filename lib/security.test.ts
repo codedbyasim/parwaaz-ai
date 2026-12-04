@@ -75,8 +75,9 @@ test("one owner cannot read another owner's audit", async () => {
   const previousDir = process.env.DATA_DIR;
   delete process.env.DATABASE_URL;
   process.env.DATA_DIR = dir;
+  let db: typeof import("./db/repository") | undefined;
   try {
-    const db = await import("./db/repository");
+    db = await import("./db/repository");
     db.resetDatabaseForTests();
     const owner = hashOwnerToken("a".repeat(64));
     const other = hashOwnerToken("b".repeat(64));
@@ -98,11 +99,36 @@ test("one owner cannot read another owner's audit", async () => {
     assert.equal((await db.getAudit(audit.id, owner))?.canDelete, true);
     assert.equal((await db.listAudits(other)).length, 0);
     assert.equal((await db.listAudits(owner))[0]?.id, audit.id);
+    assert.equal(await db.clearOwnerAudits(other), 0);
+    assert.equal((await db.listAudits(owner)).length, 1);
+    assert.equal(await db.clearOwnerAudits(owner), 1);
+    assert.equal((await db.listAudits(owner)).length, 0);
   } finally {
+    db?.resetDatabaseForTests();
     if (previous === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previous;
     if (previousDir === undefined) delete process.env.DATA_DIR;
     else process.env.DATA_DIR = previousDir;
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
   }
+});
+
+test("officialUrl allows global government domains over HTTPS and rejects untrusted or HTTP URLs", () => {
+  const allowed = [
+    "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/eligibility.html",
+    "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing",
+    "https://travel.state.gov/content/travel/en/us-visas/tourism-visit/visitor.html",
+    "https://u.ae/en/information-and-services/visa-and-emirates-id/visit-visas",
+    "https://beoe.gov.pk/list-of-oeps",
+    "https://dgip.gov.pk/passport/",
+    "https://mofa.gov.pk/",
+    "https://www.nadra.gov.pk/",
+    "https://www.fbr.gov.pk/",
+  ];
+  for (const url of allowed) {
+    assert.equal(officialUrl(url), url);
+  }
+
+  assert.equal(officialUrl("https://evil.example/visa"), null);
+  assert.equal(officialUrl("http://www.canada.ca/en/immigration-refugees-citizenship"), null);
 });

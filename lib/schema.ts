@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { VisaFile } from "@/lib/domain";
+import { DESTINATIONS, normalizeDateISO, type VisaFile } from "@/lib/domain";
 import { FX_NOTE } from "@/lib/rules";
 
 const optionalNumber = z.preprocess((value) => {
@@ -43,7 +43,7 @@ export const visaFileSchema = z
     fictional: z.coerce.boolean().optional(),
     applicantName: z.string().min(1),
     fatherName: z.string().optional(),
-    destination: z.enum(["uk-student", "uk-visitor", "schengen"]),
+    destination: z.enum([...DESTINATIONS]),
     destinationDetail: z.string().default(""),
     purpose: z.string().default(""),
     institution: z.string().optional(),
@@ -60,6 +60,10 @@ export const visaFileSchema = z
       .object({
         pkrPerGbp: z.coerce.number(),
         pkrPerEur: z.coerce.number(),
+        pkrPerCad: optionalNumber,
+        pkrPerUsd: optionalNumber,
+        pkrPerAud: optionalNumber,
+        pkrPerAed: optionalNumber,
         asOf: z.string(),
         note: z.string().optional(),
       })
@@ -123,6 +127,10 @@ export const visaFileSchema = z
     fx: {
       pkrPerGbp: value.fx?.pkrPerGbp ?? 372,
       pkrPerEur: value.fx?.pkrPerEur ?? 310,
+      pkrPerCad: value.fx?.pkrPerCad ?? 205,
+      pkrPerUsd: value.fx?.pkrPerUsd ?? 280,
+      pkrPerAud: value.fx?.pkrPerAud ?? 185,
+      pkrPerAed: value.fx?.pkrPerAed ?? 76,
       asOf: value.fx?.asOf ?? "2026-12-01",
       note: value.fx?.note ?? FX_NOTE,
     },
@@ -158,6 +166,15 @@ export function canonicalSource(value: unknown): (typeof SOURCE_VALUES)[number] 
 export function normalizeReaderPayload(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const record = { ...(value as Record<string, unknown>) };
+  if (record.courseStart !== undefined) {
+    const normalized = normalizeDateISO(record.courseStart);
+    record.courseStart = normalized || undefined;
+  }
+  if (record.fx && typeof record.fx === "object" && !Array.isArray(record.fx)) {
+    const fx = { ...(record.fx as Record<string, unknown>) };
+    fx.asOf = normalizeDateISO(fx.asOf) || "2026-12-01";
+    record.fx = fx;
+  }
   if (Array.isArray(record.identities)) {
     record.identities = record.identities.flatMap((item) => {
       if (!item || typeof item !== "object") return [];
@@ -170,10 +187,13 @@ export function normalizeReaderPayload(value: unknown): unknown {
   }
   if (record.bank && typeof record.bank === "object" && !Array.isArray(record.bank)) {
     const bank = { ...(record.bank as Record<string, unknown>) };
+    bank.periodStart = normalizeDateISO(bank.periodStart);
+    bank.periodEnd = normalizeDateISO(bank.periodEnd);
     if (Array.isArray(bank.transactions)) {
       bank.transactions = bank.transactions.map((item) => {
         if (!item || typeof item !== "object") return item;
         const row = { ...(item as Record<string, unknown>) };
+        row.date = normalizeDateISO(row.date);
         const direction = String(row.direction ?? "").toLowerCase();
         if (direction.startsWith("cr") || direction === "in") row.direction = "credit";
         if (direction.startsWith("dr") || direction === "out" || direction === "withdrawal") row.direction = "debit";
@@ -182,8 +202,21 @@ export function normalizeReaderPayload(value: unknown): unknown {
     }
     record.bank = bank;
   }
+  if (record.noc && typeof record.noc === "object" && !Array.isArray(record.noc)) {
+    const noc = { ...(record.noc as Record<string, unknown>) };
+    if (noc.leaveFrom !== undefined) {
+      const normalized = normalizeDateISO(noc.leaveFrom);
+      noc.leaveFrom = normalized || undefined;
+    }
+    if (noc.leaveTo !== undefined) {
+      const normalized = normalizeDateISO(noc.leaveTo);
+      noc.leaveTo = normalized || undefined;
+    }
+    record.noc = noc;
+  }
   if (record.refusal && typeof record.refusal === "object" && !Array.isArray(record.refusal)) {
     const refusal = { ...(record.refusal as Record<string, unknown>) };
+    refusal.date = normalizeDateISO(refusal.date);
     refusal.authority = refusal.authority || "UK Visas and Immigration";
     refusal.route = refusal.route || "Visitor";
     refusal.excerpt = refusal.excerpt ?? "";

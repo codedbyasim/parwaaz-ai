@@ -111,11 +111,23 @@ const SENSITIVE_KEYS = new Set([
   "iban",
 ]);
 
+function maskIdsInText(value: string, key: string): string {
+  let masked = maskCnicInText(value)
+    .replace(/\b(passport(?:\s+(?:no\.?|number|#))?[:\s-]*)([A-Z]{1,3}\d{5,9}|\d{7,9})\b/gi, (_m, prefix: string, num: string) => {
+      return `${prefix}${maskTail(num, 3)}`;
+    })
+    .replace(/\b(PK\d{2}[A-Z]{4}\d{12,16})\b/gi, (m) => maskTail(m, 4));
+  if (key === "coverLetter") {
+    masked = masked.replace(/\b([A-Z]{2}\d{7})\b/g, (m) => maskTail(m, 3));
+  }
+  return masked;
+}
+
 export function maskPii<T>(value: T, key = ""): T {
   if (typeof value === "string") {
     if (key === "cnic") return maskCnic(value) as T;
     if (SENSITIVE_KEYS.has(key)) return maskTail(value, key === "passport" ? 3 : 4) as T;
-    return maskCnicInText(value) as T;
+    return maskIdsInText(value, key) as T;
   }
   if (Array.isArray(value)) return value.map((item) => maskPii(item)) as T;
   if (value && typeof value === "object") {
@@ -143,9 +155,14 @@ export function consumeMemoryRate(key: string, limit: number, windowMs: number):
 }
 
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
   const real = request.headers.get("x-real-ip")?.trim();
-  return forwarded || real || "unknown";
+  const forwarded = request.headers
+    .get("x-forwarded-for")
+    ?.split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)[0];
+  return vercelForwarded || real || forwarded || "unknown";
 }
 
 export const READER_SYSTEM = `You are the document reader for Parwaaz, a visa-file check for Pakistani applicants.
@@ -176,7 +193,8 @@ export function toolAllowed(name: string, allowed: readonly string[]): boolean {
   return ALLOWED_TOOLS.has(name) && allowed.includes(name);
 }
 
-const SOURCE_OK = /(^|\.)gov\.uk$|(^|\.)europa\.eu$|^france-visas\.gouv\.fr$/i;
+const SOURCE_OK =
+  /(^|\.)gov\.uk$|(^|\.)europa\.eu$|^france-visas\.gouv\.fr$|(^|\.)canada\.ca$|(^|\.)homeaffairs\.gov\.au$|(^|\.)state\.gov$|(^|\.)usembassy\.gov$|(^|\.)u\.ae$|(^|\.)gov\.ae$|(^|\.)auswaertiges-amt\.de$|(^|\.)beoe\.gov\.pk$|(^|\.)dgip\.gov\.pk$|(^|\.)mofa\.gov\.pk$|(^|\.)nadra\.gov\.pk$|(^|\.)fbr\.gov\.pk$/i;
 
 export function officialUrl(value: string): string | null {
   try {

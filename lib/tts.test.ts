@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ttsApiKey, ttsMode, ttsSynthRequest, ttsVoice, TTS_ENDPOINT } from "./tts";
+import { splitSpeechChunks, ttsApiKey, ttsMode, ttsSynthRequest, ttsVoice, TTS_ENDPOINT } from "./tts";
 
 const KEYS = ["GOOGLE_TTS_API_KEY", "GEMINI_API_KEY", "GOOGLE_CLOUD_TTS_CREDENTIALS", "GOOGLE_APPLICATION_CREDENTIALS", "TTS_USE_ADC"] as const;
 
@@ -44,4 +44,32 @@ test("Cloud TTS prefers the dedicated key and keeps it out of the URL", () => {
   } finally {
     restore(saved);
   }
+});
+
+test("splitSpeechChunks splits Urdu and English cleanly without dropping sentences", () => {
+  assert.deepEqual(splitSpeechChunks("   "), []);
+
+  const urdu = [
+    "فاطمہ نور ایک فرضی نمونہ ہے۔ یہ حقیقی شخص نہیں۔",
+    "فائل کا اسکور بائیس ہے، سو میں سے۔ یہ برطانیہ کی طالب علم ویزا کے لیے ہے۔",
+    "پہلا مسئلہ: اٹھائیس دن کی مدت کے اندر بڑی نقد رقم آئی ہے۔",
+    "دوسرا مسئلہ: این او سی پر نام شناختی کارڈ سے نہیں ملتا۔",
+    "تیسرا مسئلہ: پرانے وزیٹر انکار کا جواب کور لیٹر میں شامل کریں۔",
+  ].join("\n");
+  const urChunks = splitSpeechChunks(urdu, 120);
+  assert.ok(urChunks.length >= 2);
+  assert.ok(urChunks.every((chunk) => chunk.length <= 120));
+  assert.match(urChunks.join(" "), /فاطمہ نور/);
+  assert.match(urChunks.join(" "), /کور لیٹر/);
+
+  const english = [
+    "File health is 22 out of 100 for UK Student visa.",
+    "First issue: a large cash credit arrived inside the 28-day window.",
+    "Second issue: the NOC name does not match the CNIC.",
+    "Third issue: declare the prior visitor refusal honestly.",
+  ].join(" ");
+  const enChunks = splitSpeechChunks(english, 110);
+  assert.ok(enChunks.length >= 2);
+  assert.ok(enChunks.every((chunk) => chunk.length <= 110));
+  assert.match(enChunks.join(" "), /declare the prior visitor refusal honestly/);
 });

@@ -46,7 +46,7 @@ export const REQUIREMENTS: RequirementCard[] = [
   },
   {
     destination: "schengen",
-    title: "France short stay, means and insurance",
+    title: "Schengen / Europe short stay, means and insurance",
     summaryEn:
       "France publishes reference amounts for a short stay: €65 a day with a hotel booking, €32.50 with an attestation d'accueil, and €120 with no accommodation proof. Travel medical insurance of at least €30,000 is expected for the whole stay. Confirm the annex on the day you apply.",
     summaryUr:
@@ -59,6 +59,80 @@ export const REQUIREMENTS: RequirementCard[] = [
         asOf: AS_OF,
       },
     ],
+  },
+  {
+    destination: "canada",
+    title: "Canada visa, funds and ties",
+    summaryEn:
+      "For a Canadian study permit outside Quebec, IRCC sets a baseline living-expense figure of CA$22,895 a year in addition to tuition. For a visitor visa, show seasoned funds that match the trip length and clear ties back to Pakistan.",
+    summaryUr:
+      "کینیڈا کے اسٹڈی پرمٹ کے لیے فیس کے علاوہ سالانہ 22,895 کینیڈین ڈالر رہائش کا حوالہ ہے۔ وزیٹر ویزا کے لیے سفر کے مطابق بینک بیلنس اور پاکستان واپسی کے مضبوط ثبوت دکھائیں۔",
+    asOf: AS_OF,
+    sources: [
+      {
+        title: "IRCC: Visit Canada eligibility",
+        url: "https://www.canada.ca/en/immigration-refugees-citizenship/services/visit-canada/eligibility.html",
+        asOf: AS_OF,
+      },
+    ],
+  },
+  {
+    destination: "usa",
+    title: "USA visa, ties and trip funding",
+    summaryEn:
+      "The U.S. visitor route does not set a fixed daily bank balance. Consular officers look at strong home ties, consistent income or tax history, and credible funding for the stated itinerary.",
+    summaryUr:
+      "امریکی وزیٹر ویزا میں روزانہ کی کوئی مقرر سرکاری رقم نہیں۔ قونصلر افسر پاکستان سے مضبوط تعلق، باقاعدہ آمدن یا ٹیکس ریکارڈ، اور سفر کے مطابق قابلِ بھروسہ فنڈز دیکھتے ہیں۔",
+    asOf: AS_OF,
+    sources: [
+      {
+        title: "U.S. Department of State: Visitor Visa",
+        url: "https://travel.state.gov/content/travel/en/us-visas/tourism-visit/visitor.html",
+        asOf: AS_OF,
+      },
+    ],
+  },
+  {
+    destination: "australia",
+    title: "Australia visa, financial capacity",
+    summaryEn:
+      "Australia sets a student living-cost benchmark of A$29,710 a year on top of tuition and travel, and checks genuine access to seasoned funds for both study and visitor applications.",
+    summaryUr:
+      "آسٹریلیا کے طالب علم ویزا کے لیے فیس کے علاوہ سالانہ 29,710 آسٹریلوی ڈالر رہائش کا معیار ہے، اور وزٹ یا تعلیم دونوں میں بینک بیلنس کا اصل اور پرانا ہونا دیکھا جاتا ہے۔",
+    asOf: AS_OF,
+    sources: [
+      {
+        title: "Department of Home Affairs: Visa listing",
+        url: "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing",
+        asOf: AS_OF,
+      },
+    ],
+  },
+  {
+    destination: "uae-gulf",
+    title: "UAE / Gulf visit visa",
+    summaryEn:
+      "UAE and Gulf visit applications typically verify passport validity, confirmed return travel, accommodation or host details, and accessible funds for the stay.",
+    summaryUr:
+      "یو اے ای اور خلیجی ممالک کے وزٹ ویزا میں پاسپورٹ کی میعاد، واپسی کا ٹکٹ، رہائش یا میزبان کی تفصیل، اور قیام کے لیے قابلِ رسائی رقم دیکھی جاتی ہے۔",
+    asOf: AS_OF,
+    sources: [
+      {
+        title: "UAE Government: Visit visas",
+        url: "https://u.ae/en/information-and-services/visa-and-emirates-id/visit-visas",
+        asOf: AS_OF,
+      },
+    ],
+  },
+  {
+    destination: "other",
+    title: "Other country visa, general readiness",
+    summaryEn:
+      "Verify the destination embassy's official checklist on the day you apply. Consistent identity numbers, an explained 28-day bank balance, and honest disclosure of any past refusal apply across routes.",
+    summaryUr:
+      "درخواست کے دن متعلقہ سفارت خانے کی سرکاری فہرست ضرور دیکھیں۔ ہر ملک میں نام و شناختی نمبر کی مطابقت، واضح بینک اسٹیٹمنٹ، اور پرانے انکار کا سچ لکھنا ضروری ہوتا ہے۔",
+    asOf: AS_OF,
+    sources: [],
   },
 ];
 

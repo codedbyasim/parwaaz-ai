@@ -29,11 +29,11 @@ const mono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Parwaaz",
+    default: "Parwaaz · Global Visa File Audit",
     template: "%s · Parwaaz",
   },
   description:
-    "A visa-file desk for Pakistani students going abroad. A Gemini agent reads the packet. The checks are deterministic. The briefing is in plain Urdu.",
+    "A visa-file audit desk for every Pakistani going abroad — study, visit, work, or family across the UK, Europe, Canada, USA, Australia, UAE/Gulf, and worldwide. Deterministic checks with a plain Urdu briefing.",
   applicationName: "Parwaaz",
   appleWebApp: { capable: true, title: "Parwaaz", statusBarStyle: "default" },
   icons: { icon: "/icon.svg" },

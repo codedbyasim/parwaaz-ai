@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { copy, type Copy } from "@/lib/i18n";
 import { parsePrefs, serializePrefs, type Prefs } from "@/lib/prefs";
 
@@ -30,6 +31,7 @@ export function PrefsProvider({
   children: React.ReactNode;
 }) {
   const [prefs, setPrefs] = useState<Prefs>(() => parsePrefs(initial));
+  const router = useRouter();
   const api = useMemo<PrefsApi>(
     () => ({
       prefs,
@@ -38,6 +40,7 @@ export function PrefsProvider({
         const next = { ...prefs, lang, picked: true };
         setPrefs(next);
         apply(next);
+        router.refresh();
       },
       toggleHc: () => {
         const next = { ...prefs, hc: !prefs.hc };
@@ -50,7 +53,7 @@ export function PrefsProvider({
         apply(next);
       },
     }),
-    [prefs],
+    [prefs, router],
   );
   return <PrefsContext.Provider value={api}>{children}</PrefsContext.Provider>;
 }
