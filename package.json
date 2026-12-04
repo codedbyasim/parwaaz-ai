@@ -9,7 +9,6 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test lib/engine.test.ts lib/runtime-config.test.ts lib/security.test.ts lib/budget.test.ts lib/reader.test.ts lib/tts.test.ts",
-    "samples": "tsx scripts/write-samples.ts",
     "db:migrate": "tsx lib/db/migrate.ts"
   },
   "dependencies": {

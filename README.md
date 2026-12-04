@@ -21,7 +21,6 @@
 - **GitHub Repository:** https://github.com/codedbyasim/parwaaz-ai
 - **Full Shareable Documentation:** [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md)
 - **Google Cloud Project:** `gdp-event-4gcyeu` (Devfest buildathon) — proof at [`demo-files/gcp-credits-proof.png`](demo-files/gcp-credits-proof.png)
-- **Demo Video:** `[Add recorded demo video link before submitting]`
 
 **Parwaaz (پرواز)** is a mobile-first, bilingual (**Urdu RTL & English LTR**) global visa-file pre-audit built for **every Pakistani going abroad** — across the **UK (Student & Visitor), Schengen/Europe, Canada, the USA, Australia, the UAE & Gulf, and other international destinations**.
 

@@ -293,9 +293,9 @@ parwaaz-ai/
 │   ├── i18n.ts            # Full English & Urdu translation dictionary
 │   └── db/                # Drizzle schema, Postgres/SQLite adapter, migrations & repository
 ├── demo-files/            # Rashid Mehmood Chaudhry's 6-file uploadable demo packet & GCP proof
-├── public/                # Gemini illustrations (/images), PWA icons, Service Worker & sample PDFs
+├── public/                # Gemini WebP illustrations (/images), PWA icons, Service Worker & offline fallback
 ├── drizzle/               # SQL database migration files
-└── docs/                  # HCI/accessibility specification & this full project overview
+└── docs/                  # Architecture diagram, screenshots, HCI spec & full project overview
 ```
 
 ---
