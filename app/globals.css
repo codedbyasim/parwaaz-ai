@@ -43,6 +43,8 @@ html.hc {
 html {
   font-size: 18px;
   line-height: 1.5;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 html.lg {
@@ -81,6 +83,8 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans), "Segoe UI", sans-serif;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 .sr-only {
@@ -116,15 +120,11 @@ body {
 }
 
 .wrap {
-  width: min(72rem, 100%);
+  width: 100%;
+  max-width: 72rem;
   margin-inline: auto;
-  padding-inline: 12px;
-}
-
-@media (min-width: 400px) {
-  .wrap {
-    padding-inline: 16px;
-  }
+  padding-inline: 16px;
+  box-sizing: border-box;
 }
 
 .mast {
@@ -286,6 +286,8 @@ th, td {
   border-radius: 16px;
   box-shadow: 0 1px 2px rgb(20 34 28 / 6%), 0 8px 24px rgb(11 92 66 / 6%);
   padding: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 html.hc .card {
@@ -299,6 +301,8 @@ html.hc .card {
   border-radius: 20px;
   box-shadow: 0 2px 6px rgb(20 34 28 / 5%), 0 12px 28px rgb(11 92 66 / 7%);
   padding: 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 html.hc .hero-card {

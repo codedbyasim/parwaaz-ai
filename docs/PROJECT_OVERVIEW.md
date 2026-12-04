@@ -154,6 +154,8 @@ AI reads the documents, while pure TypeScript performs all calculations so numbe
 
 Parwaaz AI separates **document comprehension** (where LLMs excel) from **financial arithmetic and identity matching** (where deterministic code must guarantee 100% precision).
 
+![Parwaaz AI — Hybrid Multi-Agent & Deterministic Architecture](assets/parwaaz-architecture.png)
+
 ```mermaid
 flowchart TD
   upload["User Uploads PDFs / Photos or Selects Sample"] --> plan["Stage 1: Planner (Selected Wizard Route or submit_plan)"]

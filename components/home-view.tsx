@@ -118,6 +118,80 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function isImageCandidate(file: File): boolean {
+  if (file.type.startsWith("image/")) return true;
+  return /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+}
+
+async function compressImageFile(
+  file: File,
+  maxEdge = 1600,
+  quality = 0.82,
+): Promise<File> {
+  if (typeof window === "undefined" || !isImageCandidate(file)) return file;
+  try {
+    let source: ImageBitmap | HTMLImageElement;
+    let width = 0;
+    let height = 0;
+    let cleanup: (() => void) | null = null;
+    if (typeof createImageBitmap === "function") {
+      const bitmap = await createImageBitmap(file);
+      source = bitmap;
+      width = bitmap.width;
+      height = bitmap.height;
+      cleanup = () => bitmap.close();
+    } else {
+      const url = URL.createObjectURL(file);
+      cleanup = () => URL.revokeObjectURL(url);
+      source = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("decode failed"));
+        img.src = url;
+      });
+      width = source.naturalWidth;
+      height = source.naturalHeight;
+    }
+    try {
+      if (!width || !height) return file;
+      const scale = Math.min(1, maxEdge / Math.max(width, height));
+      const targetW = Math.max(1, Math.round(width * scale));
+      const targetH = Math.max(1, Math.round(height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.drawImage(source, 0, 0, targetW, targetH);
+
+      const encode = (q: number) =>
+        new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", q));
+
+      let blob = await encode(quality);
+      if (blob && blob.size > 650 * 1024 && quality > 0.68) {
+        const smaller = await encode(0.68);
+        if (smaller && smaller.size < blob.size) blob = smaller;
+      }
+      if (!blob) return file;
+      // Keep original only if it is already smaller AND already valid magic bytes
+      if (blob.size >= file.size && file.size <= 500 * 1024 && file.type === "image/jpeg") {
+        return file;
+      }
+      const baseName = file.name.replace(/\.[^.]+$/, "") || "photo";
+      return new File([blob], `${baseName}.jpg`, {
+        type: "image/jpeg",
+        lastModified: file.lastModified,
+      });
+    } finally {
+      cleanup?.();
+    }
+  } catch {
+    return file;
+  }
+}
+
 export function HomeView({ health, recent }: { health: HealthStatus; recent: AuditSummary[] }) {
   const { t, prefs, setLang } = usePrefs();
   const router = useRouter();
@@ -131,8 +205,6 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
   const [lastRun, setLastRun] = useState<RunSource>(null);
   const abortRef = useRef<AbortController | null>(null);
   const progressRef = useRef<HTMLElement | null>(null);
-  const cameraRef = useRef<HTMLInputElement | null>(null);
-  const pdfRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -233,23 +305,41 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
   async function addFiles(list: FileList | null) {
     const incoming = Array.from(list ?? []);
     if (!incoming.length) return;
-    const next = [...files, ...incoming];
-    if (next.length > MAX_FILES) {
+    if (files.length + incoming.length > MAX_FILES) {
       setError(t.tooMany);
       return;
     }
-    for (const file of incoming) {
-      if (file.size > MAX_BYTES) {
-        setError(`${file.name} ${t.tooBig}`);
+    const processed: File[] = [];
+    for (const rawFile of incoming) {
+      const candidate = isImageCandidate(rawFile)
+        ? await compressImageFile(rawFile, 1600, 0.82)
+        : rawFile;
+      if (candidate.size > MAX_BYTES) {
+        setError(`${rawFile.name} ${t.tooBig}`);
         return;
       }
-      const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      const bytes = new Uint8Array(await candidate.slice(0, 16).arrayBuffer());
       if (!sniff(bytes)) {
-        setError(`${file.name} ${t.badType}`);
+        setError(`${rawFile.name} ${t.badType}`);
         return;
       }
+      processed.push(candidate);
     }
-    const combinedBytes = next.reduce((sum, file) => sum + file.size, 0);
+    let next = [...files, ...processed];
+    let combinedBytes = next.reduce((sum, file) => sum + file.size, 0);
+    if (combinedBytes > MAX_BYTES) {
+      // Second compact pass for any large images so multiple phone photos fit easily under 4 MB
+      const compacted: File[] = [];
+      for (const file of next) {
+        if (isImageCandidate(file) && file.size > 320 * 1024) {
+          compacted.push(await compressImageFile(file, 1200, 0.65));
+        } else {
+          compacted.push(file);
+        }
+      }
+      next = compacted;
+      combinedBytes = next.reduce((sum, file) => sum + file.size, 0);
+    }
     if (combinedBytes > MAX_BYTES) {
       setError(t.totalTooBig);
       return;
@@ -392,14 +482,14 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
       {wizard === "home" ? (
         <>
           <section className="hero-card grid grid-cols-1 items-center gap-6 md:grid-cols-[1.15fr_0.85fr]">
-            <div className="grid gap-4">
+            <div className="grid min-w-0 justify-items-center gap-4 text-center md:justify-items-start md:text-start">
               <p className="badge-pill w-fit">
                 <Globe className="size-4 shrink-0" aria-hidden="true" />
                 <span>{t.globalBadge}</span>
               </p>
               <h1 className="text-3xl font-bold leading-snug md:text-4xl">{t.homeLead}</h1>
               <p className="text-base leading-relaxed text-[var(--quiet)]">{t.heroSubtitle}</p>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex w-full flex-wrap items-center justify-center gap-3 md:w-auto md:justify-start">
                 <button className="btn w-full sm:w-auto" type="button" onClick={() => setWizard("country")}>
                   <span>{t.startCta}</span>
                   <ArrowRight className="size-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
@@ -409,7 +499,7 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
                   <span>{t.lockBadge}</span>
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2" aria-label={t.statusTitle}>
+              <div className="flex flex-wrap justify-center gap-2 md:justify-start" aria-label={t.statusTitle}>
                 <span className="status-chip" title={geminiLabel}>
                   <Sparkles className="size-3.5 shrink-0 text-[var(--green)]" aria-hidden="true" />
                   <span>
@@ -453,10 +543,10 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
             <div>
               <GlobalFlightMap alt={t.globalShowcaseTitle} />
             </div>
-            <div className="grid gap-3">
+            <div className="grid min-w-0 justify-items-center gap-3 text-center md:justify-items-start md:text-start">
               <h2 className="text-2xl font-bold">{t.globalShowcaseTitle}</h2>
               <p className="text-sm leading-relaxed text-[var(--quiet)]">{t.globalShowcaseBody}</p>
-              <ul className="flex flex-wrap gap-2">
+              <ul className="flex flex-wrap justify-center gap-2 md:justify-start">
                 {DESTINATION_OPTIONS.map(({ id, titleKey, Icon }) => (
                   <li key={id} className="dest-pill">
                     <Icon className="size-3.5 text-[var(--green)]" aria-hidden="true" />
@@ -500,13 +590,6 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
               </ul>
             </section>
           ) : null}
-
-          <div className="dock md:hidden">
-            <button className="btn" type="button" onClick={() => setWizard("country")}>
-              <span>{t.startCta}</span>
-              <ArrowRight className="size-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-            </button>
-          </div>
         </>
       ) : null}
 
@@ -561,41 +644,35 @@ export function HomeView({ health, recent }: { health: HealthStatus; recent: Aud
           </p>
           <p className="text-sm leading-relaxed text-[var(--quiet)]">{t.uploadConsent}</p>
           <div className="grid grid-cols-2 gap-3">
-            <button className="tile" type="button" onClick={() => cameraRef.current?.click()}>
+            <label htmlFor="camera-input" className="tile">
               <span className="icon-badge">
                 <Camera className="size-5" aria-hidden="true" />
               </span>
               <span>{t.photoCta}</span>
-            </button>
-            <button className="tile" type="button" onClick={() => pdfRef.current?.click()}>
+            </label>
+            <label htmlFor="files" className="tile">
               <span className="icon-badge">
                 <FileUp className="size-5" aria-hidden="true" />
               </span>
               <span>{t.pdfCta}</span>
-            </button>
+            </label>
           </div>
           <input
-            ref={cameraRef}
+            id="camera-input"
             className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
             type="file"
             accept="image/*"
             capture="environment"
-            multiple
             onChange={(event) => {
               void addFiles(event.target.files);
               event.target.value = "";
             }}
           />
           <input
-            ref={pdfRef}
             id="files"
             className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
             type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp"
+            accept="application/pdf,image/jpeg,image/png,image/webp,image/*"
             multiple
             onChange={(event) => {
               void addFiles(event.target.files);
