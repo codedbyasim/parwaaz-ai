@@ -1,0 +1,13 @@
+import { HomeView } from "@/components/home-view";
+import { listAudits } from "@/lib/db/repository";
+import { getHealth } from "@/lib/health";
+
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const [health, recent] = await Promise.all([
+    getHealth(),
+    listAudits().catch(() => []),
+  ]);
+  return <HomeView health={health} recent={recent} />;
+}

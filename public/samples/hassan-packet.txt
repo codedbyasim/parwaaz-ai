@@ -1,0 +1,86 @@
+PARWAAZ-SAMPLE-V1
+DOCUMENT: APPLICATION
+APPLICANT: Hassan Raza
+FATHER: Imran Raza
+CNIC: 42101-6738291-3
+PASSPORT: PQ9081723
+NOTE: Fictional sample for the Parwaaz demo. Not a real person.
+DESTINATION: schengen
+DESTINATION_DETAIL: France, short-stay Schengen visa, tourism
+PURPOSE: Holiday in Lyon, 10 to 21 April 2027. Hotel booked. Return ticket booked.
+DURATION_DAYS: 12
+ACCOMMODATION: hotel
+INSURANCE_IN_FILE: no
+FX_PKR_PER_GBP: 372
+FX_PKR_PER_EUR: 310
+FX_AS_OF: 2026-12-01
+
+PARWAAZ-SAMPLE-V1
+DOCUMENT: BANK_STATEMENT
+APPLICANT: Hassan Raza
+CNIC: 42101-6738291-3
+PASSPORT: PQ9081723
+NOTE: Fictional sample for the Parwaaz demo. Not a real person.
+BANK: Meezan Bank
+ACCOUNT: ****2290
+PERIOD_START: 2026-06-01
+PERIOD_END: 2026-11-28
+OPENING_BALANCE: 820000
+CLOSING_BALANCE: 1390000
+TX: 2026-06-01 | credit | 210000 | 1030000 | Salary City Grammar School
+TX: 2026-06-05 | debit | 70000 | 960000 | Rent transfer
+TX: 2026-06-18 | debit | 45000 | 915000 | Household expenses
+TX: 2026-07-01 | credit | 210000 | 1125000 | Salary City Grammar School
+TX: 2026-07-05 | debit | 70000 | 1055000 | Rent transfer
+TX: 2026-07-18 | debit | 45000 | 1010000 | Household expenses
+TX: 2026-08-01 | credit | 210000 | 1220000 | Salary City Grammar School
+TX: 2026-08-05 | debit | 70000 | 1150000 | Rent transfer
+TX: 2026-08-18 | debit | 45000 | 1105000 | Household expenses
+TX: 2026-09-01 | credit | 210000 | 1315000 | Salary City Grammar School
+TX: 2026-09-05 | debit | 70000 | 1245000 | Rent transfer
+TX: 2026-09-18 | debit | 45000 | 1200000 | Household expenses
+TX: 2026-10-01 | credit | 210000 | 1410000 | Salary City Grammar School
+TX: 2026-10-05 | debit | 70000 | 1340000 | Rent transfer
+TX: 2026-10-18 | debit | 45000 | 1295000 | Household expenses
+TX: 2026-11-01 | credit | 210000 | 1505000 | Salary City Grammar School
+TX: 2026-11-05 | debit | 70000 | 1435000 | Rent transfer
+TX: 2026-11-18 | debit | 45000 | 1390000 | Household expenses
+
+PARWAAZ-SAMPLE-V1
+DOCUMENT: CNIC
+APPLICANT: Hassan Raza
+FATHER: Imran Raza
+CNIC: 42101-6738291-3
+NOTE: Fictional sample for the Parwaaz demo. Not a real person.
+ADDRESS: Sample address, fictional, for the demo packet only
+
+PARWAAZ-SAMPLE-V1
+DOCUMENT: NOC
+APPLICANT: Hassan Raza
+FATHER: Imran Raza
+CNIC: 42101-6738291-3
+NOTE: Fictional sample for the Parwaaz demo. Not a real person.
+EMPLOYER: City Grammar School
+ROLE: Senior Teacher
+STATED_MONTHLY_SALARY_PKR: 210000
+LEAVE_FROM: 2027-04-08
+LEAVE_TO: 2027-04-24
+
+PARWAAZ-SAMPLE-V1
+DOCUMENT: TAX
+APPLICANT: Hassan Raza
+CNIC: 42101-6738291-3
+NOTE: Fictional sample for the Parwaaz demo. Not a real person.
+TAX_YEAR: 2025-26
+DECLARED_ANNUAL_INCOME_PKR: 2520000
+NTN: 6738291-1
+
+PARWAAZ-SAMPLE-V1
+DOCUMENT: ITINERARY
+APPLICANT: Hassan Raza
+PASSPORT: PQ9081723
+NOTE: Fictional sample for the Parwaaz demo. Not a real person.
+ACCOMMODATION: hotel
+INSURANCE_IN_FILE: no
+DURATION_DAYS: 12
+PURPOSE: Holiday in Lyon, 10 to 21 April 2027. Hotel booked. Return ticket booked.
