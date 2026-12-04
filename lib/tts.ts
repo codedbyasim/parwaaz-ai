@@ -1,8 +1,42 @@
-const VOICE = "ur-IN-Wavenet-A";
+const VOICES = {
+  ur: { languageCode: "ur-IN", name: "ur-IN-Wavenet-A" },
+  en: { languageCode: "en-IN", name: "en-IN-Wavenet-A" },
+} as const;
 
+export const TTS_ENDPOINT = "https://texttospeech.googleapis.com/v1/text:synthesize";
+
+export type SpeechLang = keyof typeof VOICES;
 export type TtsMode = "credentials" | "api-key";
 
+export function ttsVoice(lang: SpeechLang = "ur") {
+  return VOICES[lang] ?? VOICES.ur;
+}
+
+export function ttsApiKey(): string | null {
+  const dedicated = process.env.GOOGLE_TTS_API_KEY?.trim();
+  if (dedicated) return dedicated;
+  const shared = process.env.GEMINI_API_KEY?.trim();
+  return shared || null;
+}
+
+export function ttsSynthRequest(text: string, lang: SpeechLang, apiKey: string) {
+  const voice = ttsVoice(lang);
+  return {
+    url: TTS_ENDPOINT,
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: {
+      input: { text },
+      voice: { languageCode: voice.languageCode, name: voice.name },
+      audioConfig: { audioEncoding: "MP3" as const, speakingRate: 0.92 },
+    },
+  };
+}
+
 export function ttsMode(): TtsMode | null {
+  if (process.env.GOOGLE_TTS_API_KEY?.trim()) return "api-key";
   if (
     process.env.GOOGLE_CLOUD_TTS_CREDENTIALS ||
     process.env.GOOGLE_APPLICATION_CREDENTIALS ||
@@ -10,7 +44,7 @@ export function ttsMode(): TtsMode | null {
   ) {
     return "credentials";
   }
-  if (process.env.GEMINI_API_KEY) return "api-key";
+  if (process.env.GEMINI_API_KEY?.trim()) return "api-key";
   return null;
 }
 
@@ -28,22 +62,25 @@ function credentials(): { client_email: string; private_key: string } | undefine
   return { client_email: parsed.client_email, private_key: parsed.private_key };
 }
 
+function ttsLog(error: unknown): void {
+  const raw = error instanceof Error ? error.message : "request failed";
+  const secret = process.env.GOOGLE_TTS_API_KEY?.trim();
+  const message = (secret ? raw.replaceAll(secret, "[key]") : raw).replace(/key=[^&\s]+/gi, "key=[redacted]");
+  console.error("Cloud TTS request failed", message);
+}
+
 async function synthesizeWithApiKey(
   text: string,
   apiKey: string,
-): Promise<{ audio: Buffer; voice: string } | null> {
+  lang: SpeechLang,
+): Promise<{ audio: Buffer; voice: string; engine: "cloud" } | null> {
+  const request = ttsSynthRequest(text, lang, apiKey);
+  if (request.url.includes("?") || request.url.includes(apiKey)) return null;
   try {
-    const response = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
+    const response = await fetch(request.url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        input: { text },
-        voice: { languageCode: "ur-IN", name: VOICE },
-        audioConfig: { audioEncoding: "MP3", speakingRate: 0.92 },
-      }),
+      headers: request.headers,
+      body: JSON.stringify(request.body),
       signal: AbortSignal.timeout(12_000),
     });
     if (!response.ok) {
@@ -52,43 +89,53 @@ async function synthesizeWithApiKey(
     }
     const body = (await response.json()) as { audioContent?: string };
     if (!body.audioContent) return null;
-    return { audio: Buffer.from(body.audioContent, "base64"), voice: VOICE };
+    return { audio: Buffer.from(body.audioContent, "base64"), voice: request.body.voice.name, engine: "cloud" };
   } catch (error) {
-    console.error("Cloud TTS API key request failed", error instanceof Error ? error.message : "request failed");
+    ttsLog(error);
     return null;
   }
 }
 
-export async function synthesizeUrdu(
+export async function synthesizeSpeech(
   text: string,
-): Promise<{ audio: Buffer; voice: string } | null> {
+  lang: SpeechLang = "ur",
+): Promise<{ audio: Buffer; voice: string; engine: "cloud" } | null> {
   const mode = ttsMode();
   if (!mode) return null;
   const clipped = text.slice(0, 4500);
+  const dedicated = process.env.GOOGLE_TTS_API_KEY?.trim();
+  if (dedicated) return synthesizeWithApiKey(clipped, dedicated, lang);
   if (mode === "api-key") {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) return null;
-    return synthesizeWithApiKey(clipped, apiKey);
+    return synthesizeWithApiKey(clipped, apiKey, lang);
   }
 
+  const voice = ttsVoice(lang);
   try {
     const { TextToSpeechClient } = await import("@google-cloud/text-to-speech");
     const creds = credentials();
     const client = new TextToSpeechClient(creds ? { credentials: creds } : {});
     const [response] = await client.synthesizeSpeech({
       input: { text: clipped },
-      voice: { languageCode: "ur-IN", name: VOICE },
+      voice: { languageCode: voice.languageCode, name: voice.name },
       audioConfig: { audioEncoding: "MP3", speakingRate: 0.92 },
     });
     if (!response.audioContent) return null;
     const audio = Buffer.isBuffer(response.audioContent)
       ? response.audioContent
       : Buffer.from(response.audioContent);
-    return { audio, voice: VOICE };
+    return { audio, voice: voice.name, engine: "cloud" };
   } catch (error) {
-    console.error("Cloud TTS credentials failed", error instanceof Error ? error.message : "request failed");
-    const apiKey = process.env.GEMINI_API_KEY;
+    ttsLog(error);
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) return null;
-    return synthesizeWithApiKey(clipped, apiKey);
+    return synthesizeWithApiKey(clipped, apiKey, lang);
   }
+}
+
+export async function synthesizeUrdu(
+  text: string,
+): Promise<{ audio: Buffer; voice: string; engine: "cloud" } | null> {
+  return synthesizeSpeech(text, "ur");
 }

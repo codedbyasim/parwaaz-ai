@@ -1,7 +1,7 @@
 import { ttsBodySchema } from "@/lib/api-schemas";
 import { allowRate } from "@/lib/db/repository";
 import { clientIp, logError } from "@/lib/security";
-import { synthesizeUrdu, ttsConfigured } from "@/lib/tts";
+import { synthesizeSpeech, ttsConfigured, type SpeechLang } from "@/lib/tts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +29,8 @@ export async function POST(request: Request) {
     });
   }
   try {
-    const spoken = await synthesizeUrdu(text);
+    const lang: SpeechLang = parsed.data.lang === "en" ? "en" : "ur";
+    const spoken = await synthesizeSpeech(text, lang);
     if (!spoken) {
       return Response.json({
         fallback: true,

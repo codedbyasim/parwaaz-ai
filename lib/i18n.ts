@@ -95,6 +95,7 @@ export interface Copy {
   blobMemory: string;
   blobLocal: string;
   audioCloud: string;
+  voiceIdle: string;
   audioBrowser: string;
   noUrduVoice: string;
   problemTitle: string;
@@ -270,7 +271,8 @@ const en: Copy = {
   blobVercel: "Vercel Blob",
   blobMemory: "Held in memory for this reading",
   blobLocal: "Files stored locally",
-  audioCloud: "Voice: Google Cloud Text-to-Speech, ur-IN-Wavenet-A",
+  audioCloud: "Voice: Google Cloud Text-to-Speech",
+  voiceIdle: "Voice engine: Cloud Text-to-Speech when the server key is set, otherwise this browser.",
   audioBrowser: "Voice: this browser's Urdu speech. Cloud Text-to-Speech did not return audio.",
   noUrduVoice: "This browser has no Urdu voice. The briefing is on screen.",
   problemTitle: "What goes wrong before the fee",
@@ -448,7 +450,8 @@ const ur: Copy = {
   blobVercel: "ورسل بلب",
   blobMemory: "اس جائزے کے لیے میموری میں",
   blobLocal: "فائلیں مقامی ڈسک پر",
-  audioCloud: "آواز: گوگل کلاؤڈ ٹیکسٹ ٹو اسپیچ، ur-IN-Wavenet-A",
+  audioCloud: "آواز: گوگل کلاؤڈ ٹیکسٹ ٹو اسپیچ",
+  voiceIdle: "آواز: کنجی ہو تو کلاؤڈ بولے گا، ورنہ یہ براؤزر۔",
   audioBrowser: "آواز: اس براؤزر کی اردو اسپیچ۔ کلاؤڈ نے آواز نہیں دی۔",
   noUrduVoice: "اس براؤزر میں اردو آواز نہیں۔ بریفنگ اسکرین پر لکھی ہے۔",
   problemTitle: "فیس سے پہلے کیا گڑبڑ ہوتی ہے",

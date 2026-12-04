@@ -79,7 +79,7 @@ Google Cloud is the model and the voice. Both are optional at runtime so the dem
 | Gemini API | `GEMINI_API_KEY` with the flag unset | AI Studio / `generativelanguage.googleapis.com`. |
 | Vertex AI project | `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` | Same agent, using Application Default Credentials when no API key is set. |
 | Model | `GEMINI_MODEL` | Default `gemini-3.5-flash`. Tool calling and inline PDF or image parts use this model. |
-| Cloud Text-to-Speech | `GOOGLE_CLOUD_TTS_CREDENTIALS` or `GOOGLE_APPLICATION_CREDENTIALS` or `TTS_USE_ADC=1`, or the same `GEMINI_API_KEY` | Urdu voice `ur-IN-Wavenet-A`, MP3. A key Cloud TTS refuses falls through to the browser. |
+| Cloud Text-to-Speech | `GOOGLE_TTS_API_KEY` (preferred), or a service account, or `GEMINI_API_KEY` | Urdu `ur-IN-Wavenet-A` and English `en-IN-Wavenet-A`. The key is the `x-goog-api-key` header, never the URL. A refused call uses the browser voice. |
 | Cloud Run | `Dockerfile` | Container build. Listens on `0.0.0.0:$PORT` (8080). |
 
 If Cloud TTS is not configured, or the API key is not allowed to call it, the play button uses the browser `speechSynthesis` API with `ur-PK`. The Urdu text stays on screen either way. If Gemini is not configured, **Try Fatima's file** and **Try Hassan's file** still run the four tools on the bundled extraction and label the result as a demo.

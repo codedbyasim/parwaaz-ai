@@ -13,24 +13,36 @@ import {
   type Finding,
 } from "@/lib/domain";
 
-function speakUrdu(value: string, onEnd: () => void): boolean {
+function speakLocal(value: string, lang: "ur" | "en", onEnd: () => void): boolean {
   if (!window.speechSynthesis) return false;
   const voices = window.speechSynthesis.getVoices();
-  const urdu = voices.find((voice) => voice.lang.toLowerCase().startsWith("ur"));
+  const wanted = lang === "en" ? "en" : "ur";
+  const match = voices.find((voice) => voice.lang.toLowerCase().startsWith(wanted));
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(value);
-  utterance.lang = urdu?.lang ?? "ur-PK";
-  if (urdu) utterance.voice = urdu;
+  utterance.lang = match?.lang ?? (lang === "en" ? "en-IN" : "ur-IN");
+  if (match) utterance.voice = match;
   utterance.rate = 0.92;
   utterance.onend = onEnd;
   window.speechSynthesis.speak(utterance);
   return true;
 }
 
-function ListenButton({ text }: { text: string }) {
+function ListenButton({ text, lang, onEngine }: { text: string; lang: "ur" | "en"; onEngine: (engine: string) => void }) {
   const { t } = usePrefs();
   const [playing, setPlaying] = useState(false);
   const [note, setNote] = useState("");
+
+  function browserVoice() {
+    if (!speakLocal(text, lang, () => setPlaying(false))) {
+      setNote(t.noUrduVoice);
+      onEngine(t.audioBrowser);
+      setPlaying(false);
+      return;
+    }
+    setNote(t.audioBrowser);
+    onEngine(t.audioBrowser);
+  }
 
   async function play() {
     if (playing) {
@@ -44,26 +56,23 @@ function ListenButton({ text }: { text: string }) {
       const response = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, lang }),
       });
       const type = response.headers.get("content-type") ?? "";
       if (type.includes("audio")) {
+        const voice = response.headers.get("x-parwaaz-voice") ?? "";
+        const label = voice ? `${t.audioCloud}, ${voice}` : t.audioCloud;
         const url = URL.createObjectURL(await response.blob());
         const audio = new Audio(url);
         audio.onended = () => setPlaying(false);
-        setNote(t.audioCloud);
+        setNote(label);
+        onEngine(label);
         await audio.play();
         return;
       }
-      if (!speakUrdu(text, () => setPlaying(false))) {
-        setNote(t.noUrduVoice);
-        setPlaying(false);
-      } else setNote(t.audioBrowser);
+      browserVoice();
     } catch {
-      if (!speakUrdu(text, () => setPlaying(false))) {
-        setNote(t.noUrduVoice);
-        setPlaying(false);
-      }
+      browserVoice();
     }
   }
 
@@ -108,6 +117,7 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
   const lang = prefs.lang;
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [confirming, setConfirming] = useState(false);
+  const [voiceEngine, setVoiceEngine] = useState("");
   const band = {
     "not-ready": t.bandNotReady,
     "needs-work": t.bandNeedsWork,
@@ -141,7 +151,7 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
           <p className="score-band">{band}</p>
         </div>
         <div className="meter mt-3" aria-hidden="true"><span style={{ width: `${audit.score}%` }} /></div>
-        <div className="mt-4"><ListenButton text={audit.summaryUr} /></div>
+        <div className="mt-4"><ListenButton lang={lang} onEngine={setVoiceEngine} text={lang === "ur" ? audit.summaryUr : audit.summaryEn} /></div>
       </header>
       {(lang === "ur" ? audit.demoNoteUr : audit.demoNoteEn) && (
         <p className="card">{/GEMINI|API key|کنجی/i.test((lang === "ur" ? audit.demoNoteUr : audit.demoNoteEn) ?? "") ? `${t.fictional}. ${t.step2}` : (lang === "ur" ? isolateLatin(audit.demoNoteUr ?? "") : audit.demoNoteEn)}</p>
@@ -163,7 +173,7 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
               <h3 className="text-xl font-bold"><Mixed text={lang === "ur" ? finding.titleUr : finding.titleEn} /></h3>
               <p className="mt-2"><Mixed text={lang === "ur" ? finding.detailUr : finding.detailEn} /></p>
               <p className="mt-2 font-bold"><Mixed text={lang === "ur" ? finding.fixUr : finding.fixEn} /></p>
-              <div className="mt-3"><ListenButton text={`${finding.titleUr}. ${finding.fixUr}`} /></div>
+              <div className="mt-3"><ListenButton lang={lang} onEngine={setVoiceEngine} text={lang === "ur" ? `${finding.titleUr}. ${finding.fixUr}` : `${finding.titleEn}. ${finding.fixEn}`} /></div>
             </li>
           ))}
           {flags.length === 0 && <li className="card light-green">{t.clearTitle}</li>}
@@ -209,6 +219,7 @@ export function AuditView({ audit, canDelete }: { audit: AuditPayload; canDelete
       </div>
       <details className="card tech-card">
         <summary className="min-h-12 cursor-pointer font-bold">{t.techDetails}</summary>
+        <p className="mt-3 text-sm" dir="ltr">{voiceEngine || t.voiceIdle}</p>
         <p className="mt-3 text-sm">{audit.grounding?.noteEn}</p>
         <ul className="mt-2 text-sm">
           {(audit.grounding?.sources ?? []).map((source) => (
