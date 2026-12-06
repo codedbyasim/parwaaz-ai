@@ -18,7 +18,14 @@ import {
   type TraceStep,
   type VisaFile,
 } from "@/lib/domain";
-import { getClient, geminiModel, safeError, vertexExpressEnabled } from "@/lib/gemini";
+import {
+  callGatewayChat,
+  geminiBaseUrl,
+  geminiModel,
+  getClient,
+  safeError,
+  vertexExpressEnabled,
+} from "@/lib/gemini";
 import { requirementsFor } from "@/lib/requirements";
 import { parseReaderJson } from "@/lib/schema";
 import { READER_SYSTEM, officialUrl, toolAllowed, untrustedDocument } from "@/lib/security";
@@ -154,7 +161,9 @@ async function callModel(args: {
   const started = Date.now();
   const primaryModel = geminiModel();
   const totalBudget = args.timeoutMs ?? 8_000;
-  const client = getClient();
+  const baseUrl = geminiBaseUrl();
+  const apiKey = process.env.GEMINI_API_KEY?.trim() ?? "";
+  const client = baseUrl ? null : getClient();
   const base: ModelCall = {
     agent: args.agent,
     model: primaryModel,
@@ -165,31 +174,49 @@ async function callModel(args: {
     ok: false,
     note: "Gemini is not configured.",
   };
-  if (!client) return { response: null, call: { ...base, latencyMs: Date.now() - started } };
+  if (!client && !(baseUrl && apiKey)) {
+    return { response: null, call: { ...base, latencyMs: Date.now() - started } };
+  }
+
+  const maxTokens = args.agent === "reader" ? 8192 : args.agent === "advisor" ? 1536 : 1024;
 
   const attempt = async (targetModel: string, budgetMs: number) => {
-    const response = await client.models.generateContent({
-      model: targetModel,
-      contents: args.contents,
-      config: {
-        systemInstruction: args.system,
-        temperature: 0.2,
-        maxOutputTokens: args.agent === "reader" ? 8192 : args.agent === "advisor" ? 1536 : 1024,
-        abortSignal: AbortSignal.timeout(Math.max(1_000, budgetMs)),
-        ...(args.agent === "reader" || args.agent === "advisor" ? { thinkingConfig: lowThinking(targetModel) } : {}),
-        ...(args.responseSchema
-          ? { responseMimeType: "application/json", responseSchema: args.responseSchema }
-          : {
-              tools: [{ functionDeclarations: args.declarations }],
-              toolConfig: {
-                functionCallingConfig: {
-                  mode: FunctionCallingConfigMode.ANY,
-                  allowedFunctionNames: args.allowed,
-                },
-              },
-            }),
-      },
-    });
+    const response =
+      baseUrl && apiKey
+        ? await callGatewayChat({
+            baseUrl,
+            apiKey,
+            model: targetModel,
+            system: args.system,
+            contents: args.contents,
+            allowed: args.allowed,
+            declarations: args.declarations,
+            responseSchema: args.responseSchema,
+            maxTokens,
+            timeoutMs: budgetMs,
+          })
+        : await client!.models.generateContent({
+            model: targetModel,
+            contents: args.contents,
+            config: {
+              systemInstruction: args.system,
+              temperature: 0.2,
+              maxOutputTokens: maxTokens,
+              abortSignal: AbortSignal.timeout(Math.max(1_000, budgetMs)),
+              ...(args.agent === "reader" || args.agent === "advisor" ? { thinkingConfig: lowThinking(targetModel) } : {}),
+              ...(args.responseSchema
+                ? { responseMimeType: "application/json", responseSchema: args.responseSchema }
+                : {
+                    tools: [{ functionDeclarations: args.declarations }],
+                    toolConfig: {
+                      functionCallingConfig: {
+                        mode: FunctionCallingConfigMode.ANY,
+                        allowedFunctionNames: args.allowed,
+                      },
+                    },
+                  }),
+            },
+          });
     const usage = response.usageMetadata;
     return {
       response,
@@ -799,6 +826,21 @@ const ALLOWLISTED_HOST_IN_TEXT =
 async function groundingCall(destination: string, timeoutMs: number): Promise<{ call: ModelCall; sources: GroundingInfo["sources"] }> {
   const started = Date.now();
   const model = geminiModel();
+  if (geminiBaseUrl()) {
+    return {
+      call: {
+        agent: "rules",
+        model,
+        inputTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0,
+        latencyMs: Date.now() - started,
+        ok: true,
+        note: "Curated official rules used.",
+      },
+      sources: [],
+    };
+  }
   const client = getClient();
   const base: ModelCall = {
     agent: "rules",

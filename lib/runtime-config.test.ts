@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { GoogleGenAI } from "@google/genai";
-import { geminiModel, geminiMode, getClient } from "./gemini";
+import { callGatewayChat, geminiBaseUrl, geminiModel, geminiMode, getClient } from "./gemini";
 import { describeUpload } from "./storage";
 
 const TOUCHED = [
@@ -9,6 +9,7 @@ const TOUCHED = [
   "GEMINI_API_KEY",
   "GOOGLE_API_KEY",
   "GEMINI_MODEL",
+  "GEMINI_BASE_URL",
   "GOOGLE_CLOUD_PROJECT",
   "GOOGLE_CLOUD_LOCATION",
   "DATABASE_URL",
@@ -81,6 +82,12 @@ test("Gemini client follows express mode, the API key, then the project", () => 
     assert.ok(project);
     assert.equal(project.vertexai, true);
     assert.match(project.apiClient.getBaseUrl(), /us-central1-aiplatform\.googleapis\.com/);
+
+    process.env.GEMINI_API_KEY = "gateway-key";
+    process.env.GEMINI_BASE_URL = "https://gateway.example.com/v1/";
+    assert.equal(geminiBaseUrl(), "https://gateway.example.com/v1");
+    assert.equal(geminiMode(), "api-key");
+    assert.equal(getClient(), null);
   } finally {
     restore(saved);
   }
@@ -98,5 +105,58 @@ test("DATABASE_URL keeps uploads in memory", async () => {
     assert.equal(stored.name, "statement.pdf");
   } finally {
     restore(saved);
+  }
+});
+
+test("callGatewayChat maps JSON mode, multimodal image parts, tool calls, and usage", async () => {
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = "";
+  let capturedBody: Record<string, unknown> = {};
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    capturedUrl = String(input);
+    capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: '{"summaryEn":"ok","summaryUr":"ٹھیک","coverLetter":"Dear Officer"}',
+              tool_calls: [{ function: { name: "detect_money_parking", arguments: "{}" } }],
+            },
+          },
+        ],
+        usage: { prompt_tokens: 120, completion_tokens: 45, total_tokens: 165 },
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const res = await callGatewayChat({
+      baseUrl: "https://gateway.example.com/v1",
+      apiKey: "test-token",
+      model: "google/gemini-2.5-flash",
+      system: "Extract carefully.",
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: "Read this CNIC" },
+            { inlineData: { mimeType: "image/jpeg", data: "ZmFrZQ==" } },
+          ],
+        },
+      ],
+      allowed: ["detect_money_parking"],
+      declarations: [{ name: "detect_money_parking", description: "Check balance", parameters: { type: "OBJECT", properties: {} } }],
+      maxTokens: 512,
+      timeoutMs: 5000,
+    });
+    assert.equal(capturedUrl, "https://gateway.example.com/v1/chat/completions");
+    assert.equal(capturedBody.model, "google/gemini-2.5-flash");
+    assert.equal(res.usageMetadata?.totalTokenCount, 165);
+    assert.equal(res.functionCalls?.[0]?.name, "detect_money_parking");
+    assert.match(res.text ?? "", /summaryEn/);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
