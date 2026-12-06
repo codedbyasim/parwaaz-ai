@@ -161,6 +161,9 @@ export async function callGatewayChat(args: {
     temperature: 0.2,
     max_tokens: args.maxTokens,
   };
+  if (/gemini-3/i.test(args.model)) {
+    baseBody.reasoning_effort = "low";
+  }
   if (args.responseSchema) {
     baseBody.response_format = { type: "json_object" };
   } else if (tools && tools.length) {
@@ -183,9 +186,10 @@ export async function callGatewayChat(args: {
     });
 
   let response = await send(baseBody);
-  if (response.status === 400 && baseBody.response_format) {
+  if (response.status === 400 && (baseBody.response_format || baseBody.reasoning_effort)) {
     const retryBody = { ...baseBody };
     delete retryBody.response_format;
+    delete retryBody.reasoning_effort;
     response = await send(retryBody);
   }
   if (!response.ok) {
