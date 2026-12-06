@@ -5,7 +5,7 @@ import type { AuditPayload, Destination, GroundingInfo, ModelCall, StoredDocumen
 import { todayISO } from "@/lib/domain";
 import { recordUsage, saveAudit } from "@/lib/db/repository";
 import { sampleFile } from "@/lib/fixtures";
-import { getClient } from "@/lib/gemini";
+import { geminiMode } from "@/lib/gemini";
 import { isSampleText, packetText, parseSampleBundle } from "@/lib/sample-format";
 import { logError, MAX_FILES, newAuditId, sniffMime, untrustedDocument, userFacingFailure, validateUpload } from "@/lib/security";
 import { describeUpload } from "@/lib/storage";
@@ -146,7 +146,7 @@ export async function runDemo(caseId: string, emit: (event: AuditEvent) => void,
       storage: "fixture",
     },
   ];
-  if (!getClient()) {
+  if (!geminiMode()) {
     await localDemo(file, documents, emit, undefined, ownerHash);
     return;
   }
@@ -248,9 +248,7 @@ export async function runUpload(
 
   const joined = texts.join("\n");
   const sample = isSampleText(joined) ? safeParse(joined) : null;
-  const client = getClient();
-
-  if (!client) {
+  if (!geminiMode()) {
     if (!sample) {
       emit({
         type: "error",
