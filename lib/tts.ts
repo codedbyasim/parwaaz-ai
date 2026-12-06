@@ -35,8 +35,26 @@ export function ttsSynthRequest(text: string, lang: SpeechLang, apiKey: string) 
   };
 }
 
+export function ttsBaseUrl(): string | null {
+  const raw = process.env.TTS_BASE_URL?.trim() || process.env.GEMINI_BASE_URL?.trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    const local = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+    if (parsed.protocol !== "https:" && !local) return null;
+    return raw.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+export function ttsGatewayKey(): string | null {
+  return process.env.TTS_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim() || null;
+}
+
 export function ttsMode(): TtsMode | null {
   if (process.env.GOOGLE_TTS_API_KEY?.trim()) return "api-key";
+  if (ttsBaseUrl() && ttsGatewayKey()) return "api-key";
   if (
     process.env.GOOGLE_CLOUD_TTS_CREDENTIALS ||
     process.env.GOOGLE_APPLICATION_CREDENTIALS ||
@@ -65,7 +83,11 @@ function credentials(): { client_email: string; private_key: string } | undefine
 function ttsLog(error: unknown): void {
   const raw = error instanceof Error ? error.message : "request failed";
   let message = raw;
-  for (const secret of [process.env.GOOGLE_TTS_API_KEY?.trim(), process.env.GEMINI_API_KEY?.trim()]) {
+  for (const secret of [
+    process.env.GOOGLE_TTS_API_KEY?.trim(),
+    process.env.TTS_API_KEY?.trim(),
+    process.env.GEMINI_API_KEY?.trim(),
+  ]) {
     if (secret) message = message.replaceAll(secret, "[key]");
   }
   message = message.replace(/AIza[\w-]{8,}/g, "[key]").replace(/key=[^&\s]+/gi, "key=[redacted]");
@@ -160,6 +182,79 @@ async function synthesizeWithApiKey(
   }
 }
 
+async function synthesizeWithGateway(
+  text: string,
+  lang: SpeechLang,
+): Promise<{ audio: Buffer; voice: string; engine: "cloud" } | null> {
+  const baseUrl = ttsBaseUrl();
+  const apiKey = ttsGatewayKey();
+  if (!baseUrl || !apiKey) return null;
+  const endpoint =
+    baseUrl.endsWith("/tts") || baseUrl.endsWith("/audio/speech")
+      ? baseUrl
+      : `${baseUrl}/tts`;
+  const model = process.env.TTS_MODEL?.trim() || "openai/tts-1";
+  const voiceName = process.env.TTS_VOICE?.trim() || (lang === "ur" ? "nova" : "alloy");
+  const clean = text.replace(/\r\n/g, "\n").trim().slice(0, 2200);
+  if (!clean) return null;
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        text: clean,
+        voice: voiceName,
+        response_format: "mp3",
+        speed: 0.95,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) {
+      console.error("Speech gateway request was refused", response.status);
+      return null;
+    }
+    const contentType = response.headers.get("content-type") ?? "";
+    if (contentType.includes("audio") || contentType.includes("octet-stream")) {
+      const audio = Buffer.from(await response.arrayBuffer());
+      if (!audio.length) return null;
+      return { audio, voice: voiceName, engine: "cloud" };
+    }
+    const data = (await response.json()) as {
+      audio?: string | { url?: string };
+      url?: string;
+      audioContent?: string;
+    };
+    if (typeof data.audioContent === "string" && data.audioContent) {
+      return { audio: Buffer.from(data.audioContent, "base64"), voice: voiceName, engine: "cloud" };
+    }
+    const audioUrl =
+      typeof data.audio === "string"
+        ? data.audio
+        : typeof data.audio?.url === "string"
+          ? data.audio.url
+          : typeof data.url === "string"
+            ? data.url
+            : null;
+    if (!audioUrl) return null;
+    const parsedUrl = new URL(audioUrl);
+    if (parsedUrl.protocol !== "https:" && parsedUrl.hostname !== "127.0.0.1" && parsedUrl.hostname !== "localhost") {
+      return null;
+    }
+    const fileRes = await fetch(audioUrl, { signal: AbortSignal.timeout(15_000) });
+    if (!fileRes.ok) return null;
+    const audio = Buffer.from(await fileRes.arrayBuffer());
+    if (!audio.length) return null;
+    return { audio, voice: voiceName, engine: "cloud" };
+  } catch (error) {
+    ttsLog(error);
+    return null;
+  }
+}
+
 export async function synthesizeSpeech(
   text: string,
   lang: SpeechLang = "ur",
@@ -168,7 +263,15 @@ export async function synthesizeSpeech(
   if (!mode) return null;
   const clipped = text.slice(0, 4500);
   const dedicated = process.env.GOOGLE_TTS_API_KEY?.trim();
-  if (dedicated) return synthesizeWithApiKey(clipped, dedicated, lang);
+  if (dedicated) {
+    const cloud = await synthesizeWithApiKey(clipped, dedicated, lang);
+    if (cloud) return cloud;
+    if (ttsBaseUrl() && ttsGatewayKey()) return synthesizeWithGateway(clipped, lang);
+    return null;
+  }
+  if (ttsBaseUrl() && ttsGatewayKey()) {
+    return synthesizeWithGateway(clipped, lang);
+  }
   if (mode === "api-key") {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) return null;

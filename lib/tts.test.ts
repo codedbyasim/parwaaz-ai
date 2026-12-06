@@ -1,8 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { splitSpeechChunks, ttsApiKey, ttsMode, ttsSynthRequest, ttsVoice, TTS_ENDPOINT } from "./tts";
+import { splitSpeechChunks, synthesizeSpeech, ttsApiKey, ttsMode, ttsSynthRequest, ttsVoice, TTS_ENDPOINT } from "./tts";
 
-const KEYS = ["GOOGLE_TTS_API_KEY", "GEMINI_API_KEY", "GOOGLE_CLOUD_TTS_CREDENTIALS", "GOOGLE_APPLICATION_CREDENTIALS", "TTS_USE_ADC"] as const;
+const KEYS = [
+  "GOOGLE_TTS_API_KEY",
+  "GEMINI_API_KEY",
+  "GEMINI_BASE_URL",
+  "TTS_BASE_URL",
+  "TTS_API_KEY",
+  "TTS_MODEL",
+  "TTS_VOICE",
+  "GOOGLE_CLOUD_TTS_CREDENTIALS",
+  "GOOGLE_APPLICATION_CREDENTIALS",
+  "TTS_USE_ADC",
+] as const;
 
 function snapshot() {
   return Object.fromEntries(KEYS.map((key) => [key, process.env[key]])) as Record<(typeof KEYS)[number], string | undefined>;
@@ -72,4 +83,39 @@ test("splitSpeechChunks splits Urdu and English cleanly without dropping sentenc
   assert.ok(enChunks.length >= 2);
   assert.ok(enChunks.every((chunk) => chunk.length <= 110));
   assert.match(enChunks.join(" "), /declare the prior visitor refusal honestly/);
+});
+
+test("synthesizeSpeech uses configured speech gateway and handles binary or URL responses", async () => {
+  const saved = snapshot();
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const key of KEYS) delete process.env[key];
+    process.env.GEMINI_BASE_URL = "https://gateway.example.com/v1";
+    process.env.GEMINI_API_KEY = "gateway-token";
+
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith("/tts")) {
+        return new Response(JSON.stringify({ audio: "https://cdn.example.com/out.mp3" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(Buffer.from("ID3mockmp3"), {
+        status: 200,
+        headers: { "Content-Type": "audio/mpeg" },
+      });
+    }) as typeof fetch;
+
+    const result = await synthesizeSpeech("فائل کا اسکور بائیس ہے۔", "ur");
+    assert.ok(result);
+    assert.equal(result.engine, "cloud");
+    assert.equal(result.audio.toString(), "ID3mockmp3");
+    assert.deepEqual(calls, ["https://gateway.example.com/v1/tts", "https://cdn.example.com/out.mp3"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restore(saved);
+  }
 });
